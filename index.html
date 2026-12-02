@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parke Analitik · EuroLeague</title>
+<meta name="description" content="EuroLeague için canlı ve tarihsel istatistik, gelişmiş metrikler, maç analizi, tahmin ve sezon simülasyonu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+/* Layout: sticky top bar with season picker + section tabs; content is a single column of cards, two-up on wide screens. */
+:root {
+  --bg: #f6f4f1; --panel: #ffffff; --fg: #1d1a17; --muted: #6d655d; --line: #e4dfd8; --soft: #efebe5;
+  --accent: #d9480f; --accent2: #1c7ed6; --accent3: #7048e8; --good: #2b8a3e; --bad: #c92a2a; --warn: #e8a10c;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --r: 10px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15130f; --panel: #1f1c18; --fg: #f1ece6; --muted: #a89f95; --line: #34302a; --soft: #2a2621;
+  --accent: #ff7a3d; --accent2: #4dabf7; --accent3: #9775fa; --good: #51cf66; --bad: #ff6b6b; --warn: #fcc419; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #15130f; --panel: #1f1c18; --fg: #f1ece6; --muted: #a89f95; --line: #34302a; --soft: #2a2621;
+  --accent: #ff7a3d; --accent2: #4dabf7; --accent3: #9775fa; --good: #51cf66; --bad: #ff6b6b; --warn: #fcc419; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+button, select, input { font: inherit; color: inherit; }
+a { color: var(--accent2); }
+.wrap { max-width: 1280px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-block: 10px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 24px; letter-spacing: .02em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+.brand i { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); display: inline-block; position: relative; }
+.brand i::before, .brand i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--bg); clip-path: inset(0 45% 0 45%); }
+.brand i::after { clip-path: inset(45% 0 45% 0); }
+.brand small { font-family: var(--body); font-size: 11px; text-transform: none; color: var(--muted); letter-spacing: 0; font-weight: 500; }
+.ctrl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+select, input[type=search], input[type=number] { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-width: 0; }
+.btn { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.on, .chip.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 13px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+nav.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+nav.tabs a { text-decoration: none; color: var(--muted); padding: 8px 12px 10px; border-bottom: 3px solid transparent; white-space: nowrap; font-family: var(--display); font-weight: 600; font-size: 17px; letter-spacing: .03em; text-transform: uppercase; }
+nav.tabs a.on { color: var(--fg); border-bottom-color: var(--accent); }
+main { padding-block: 22px 60px; display: flex; flex-direction: column; gap: 20px; }
+.status { font-size: 12px; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: inline-block; }
+.dot.load { background: var(--warn); animation: pulse 1s infinite; }
+.dot.err { background: var(--bad); }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .dot.load { animation: none; } }
+h1.hero { font-family: var(--display); font-weight: 700; font-size: clamp(32px, 5vw, 54px); line-height: 1; margin: 0; text-transform: uppercase; letter-spacing: .01em; text-wrap: balance; }
+.lede { font-size: 17px; max-width: 70ch; margin: 6px 0 0; }
+.lede b { color: var(--accent); font-weight: 600; }
+.grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); }
+.grid3 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.card h2 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0; letter-spacing: .02em; text-transform: uppercase; text-wrap: balance; }
+.card h3 { font-size: 13px; margin: 0; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.note { font-size: 12.5px; color: var(--muted); margin: 0; max-width: 90ch; }
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; min-width: 0; }
+.kpi .l { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.kpi .v { font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi .s { font-size: 12px; color: var(--muted); }
+.tw { overflow-x: auto; max-width: 100%; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+.t th { text-align: right; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--panel); position: sticky; top: 0; }
+.t td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.t .l { text-align: left; }
+.t th.s { cursor: pointer; } .t th.s:hover { color: var(--fg); } .t th.sorted { color: var(--accent); }
+.t tr.go { cursor: pointer; } .t tr.go:hover td { background: var(--soft); }
+.t tr.po td:first-child { box-shadow: inset 3px 0 0 var(--good); }
+.t tr.pi td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.t tr.sep td { border-top: 2px solid var(--muted); }
+.code { display: inline-block; min-width: 36px; text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); margin-right: 6px; }
+.pos { color: var(--good); } .neg { color: var(--bad); }
+.form { display: inline-flex; gap: 2px; } .form i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; } .form i.W { background: var(--good); } .form i.L { background: var(--bad); opacity: .8; }
+.chart { position: relative; width: 100%; min-height: 200px; }
+.chart svg { display: block; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--body); }
+.chart .ax path, .chart .ax line { stroke: var(--line); }
+.chart .gr line { stroke: var(--soft); }
+.chart .gr path { display: none; }
+.tip { position: absolute; pointer-events: none; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; box-shadow: 0 6px 24px rgba(0,0,0,.15); white-space: nowrap; }
+.tip b { font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lbl { font-size: 12px; color: var(--muted); }
+.pct { display: grid; grid-template-columns: minmax(120px, 170px) 1fr 52px 30px; gap: 5px 10px; align-items: center; font-size: 13px; }
+.pct .b { height: 10px; border-radius: 5px; background: var(--soft); position: relative; overflow: hidden; }
+.pct .b i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; }
+.pct .v { text-align: right; font-variant-numeric: tabular-nums; } .pct .r { font-size: 11px; color: var(--muted); text-align: right; }
+.leaders { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.lead ol { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.lead li { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; font-size: 13px; cursor: pointer; }
+.lead li:hover .p { text-decoration: underline; }
+.lead .n { color: var(--muted); } .lead .p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lead .p small { color: var(--muted); margin-left: 4px; } .lead .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+.games { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.game { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 10px 12px; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-variant-numeric: tabular-nums; text-align: left; width: 100%; }
+.game:hover { border-color: var(--muted); }
+.game .tm { display: flex; align-items: center; gap: 6px; } .game .sc { font-family: var(--display); font-size: 22px; font-weight: 700; text-align: right; }
+.game .w { font-weight: 600; } .game .lo { color: var(--muted); }
+.game .meta { grid-column: 1 / -1; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+.prob { display: flex; height: 16px; border-radius: 4px; overflow: hidden; font-size: 10.5px; min-width: 120px; grid-column: 1 / -1; margin-top: 4px; }
+.prob span { display: flex; align-items: center; padding: 0 6px; color: #fff; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 6px; align-items: center; } .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.split div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.split b { display: block; font-family: var(--display); font-size: 22px; font-variant-numeric: tabular-nums; }
+.split span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.mirror { display: grid; grid-template-columns: 1fr minmax(90px, 160px) 1fr; gap: 4px 8px; align-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.mirror .m { text-align: center; color: var(--muted); font-size: 12px; }
+.mirror .lb, .mirror .rb { height: 14px; display: flex; align-items: center; }
+.mirror .lb { justify-content: flex-end; } .mirror .lb i, .mirror .rb i { height: 100%; border-radius: 3px; display: block; }
+.mirror .lv, .mirror .rv { font-weight: 600; } .mirror .lv { text-align: right; }
+.empty { padding: 30px; text-align: center; color: var(--muted); }
+.err { color: var(--bad); }
+.skel { background: linear-gradient(90deg, var(--soft), var(--line), var(--soft)); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: 6px; min-height: 120px; }
+@keyframes sk { to { background-position: -200% 0; } }
+dialog { border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--fg); padding: 0; width: min(1100px, calc(100vw - 24px)); max-height: calc(100vh - 40px); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.dlg { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.dlg-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.score { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 6vw, 48px); line-height: 1; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+details.meth summary { cursor: pointer; font-weight: 600; }
+details.meth li { margin: 4px 0; font-size: 13px; max-width: 95ch; }
+footer { font-size: 12px; color: var(--muted); padding-block: 20px 40px; border-top: 1px solid var(--line); }
+@media (max-width: 560px) { .pct { grid-template-columns: 105px 1fr 44px 26px; } .kpi .v { font-size: 28px; } .ctrl { margin-left: 0; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand"><i></i>Parke Analitik <small>EuroLeague</small></div>
+    <div class="ctrl">
+      <label class="lbl" for="season">Sezon</label>
+      <select id="season" aria-label="Sezon"></select>
+      <button class="btn" id="refresh" title="Güncel sezonun verisini hemen yenile">Yenile</button>
+      <button class="btn" id="theme" title="Açık/koyu tema">◐</button>
+    </div>
+  </div>
+  <div class="wrap"><nav class="tabs" id="tabs" aria-label="Bölümler">
+    <a href="#genel" data-v="genel">Genel</a><a href="#takim" data-v="takim">Takımlar</a><a href="#oyuncu" data-v="oyuncu">Oyuncular</a><a href="#maclar" data-v="maclar">Maçlar</a><a href="#karsilastir" data-v="karsilastir">Karşılaştır</a><a href="#tahmin" data-v="tahmin">Tahmin ve simülasyon</a><a href="#tarih" data-v="tarih">Tarihçe</a>
+  </nav></div>
+</header>
+
+<main class="wrap" id="main">
+  <div class="status" id="status"><span class="dot load" id="dot"></span><span id="stxt">Veriler yükleniyor…</span></div>
+  <div id="view"></div>
+  <details class="card meth" id="yontem">
+    <summary>Tanımlar ve yöntem</summary>
+    <ul>
+      <li><b>Hücum sayısı (tempo)</b> = şut denemesi + 0,44 × serbest atış denemesi − hücum ribaundu + top kaybı; takımın ve rakibinin ortalaması. 40 dakikadaki hücum sayısı tempo olarak gösterilir.</li>
+      <li><b>Hücum / savunma reytingi</b> = 100 hücumda atılan / yenen sayı. <b>Net</b> = ikisinin farkı.</li>
+      <li><b>SRS (rakip gücüne göre düzeltilmiş reyting)</b>: her takımın ortalama sayı farkı, iç saha avantajı çıkarılıp rakiplerinin ortalama SRS'i eklenerek tekrarlı biçimde çözülür. 0 = lig ortalaması, +5 = ortalama bir takımı nötr sahada 5 sayı yener.</li>
+      <li><b>Beklenen galibiyet (Pisagor)</b> = maç × PF^13,91 / (PF^13,91 + PA^13,91). <b>Şans</b> = gerçek galibiyet − beklenen.</li>
+      <li><b>Dört faktör</b> (Dean Oliver): eFG% = (FG + 0,5 × 3P) / FGA; TOV% = top kaybı / hücum; ORB% = hücum ribaundu payı; FTr = serbest atış denemesi / şut denemesi.</li>
+      <li><b>Maç tahmini</b>: beklenen fark = SRS(ev) − SRS(deplasman) + sezonun iç saha avantajı; kazanma olasılığı, farkın 11,5 sayı standart sapmayla normal dağıldığı varsayımıyla bulunur. <b>Sezon simülasyonu</b> kalan normal sezon maçlarını bu olasılıklarla 5.000 kez oynatır; eşitlikler rastgele SRS ağırlıklı bozulur, ikili averaj kuralı uygulanmaz.</li>
+      <li><b>Oyuncu metrikleri</b>: TS% = sayı / (2 × (FGA + 0,44 × FTA)); USG% yaklaşık = (FGA + 0,44 × FTA + TK) / takımın aynı süredeki hücumları; PIR, EuroLeague'in resmî performans endeksidir. Yüzdelikler, en az 12 dakika ve sezon maçlarının %40'ında oynayan oyuncular arasında hesaplanır.</li>
+      <li><b>Veri</b>: EuroLeague resmî istatistik servisi (api-live.euroleague.net). Sayfa veriyi doğrudan sizin tarayıcınızdan çeker. Güncel sezon 10 dakikada bir, geçmiş sezonlar haftada bir yenilenir. 2000-01'den bu yana tüm sezonlar seçilebilir; eski sezonlarda grup ve Top 16 formatı vardır.</li>
+    </ul>
+  </details>
+</main>
+<footer class="wrap">Veriler EuroLeague'in resmî istatistik servisinden canlı alınır. Bu site resmî değildir ve EuroLeague ile bağlantısı yoktur. Tahminler istatistiksel modellerdir, sakatlık ve kadro değişikliklerini bilmez.</footer>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script>
+"use strict";
+/* ============================== core ============================== */
+const API = "https://api-live.euroleague.net";
+const SD = 11.5, K = 13.91;
+const $ = (s, r = document) => r.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "class") e.className = v; else if (k === "style") e.style.cssText = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v); } for (const c of kids.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c))); return e; };
+const tr = (v) => String(v).replace(".", ",");
+const f1 = (v) => v == null || isNaN(v) ? "–" : tr(d3.format(".1f")(v));
+const f0 = (v) => v == null || isNaN(v) ? "–" : String(Math.round(v));
+const sg = (v) => v == null || isNaN(v) ? "–" : (v > 0 ? "+" : "") + f1(v);
+const pc = (v) => v == null || isNaN(v) ? "–" : "%" + f0(v);
+const thou = (v) => d3.format(",")(v).replace(/,/g, ".");
+const Phi = (z) => 0.5 * (1 + erf(z / Math.SQRT2));
+function erf(x) { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
+const nm = (s) => { if (!s) return ""; if (!s.includes(",")) return tc(s); const [l, f] = s.split(",").map((x) => x.trim()); return tc(f + " " + l); };
+const tc = (s) => s.split(/\s+/).filter(Boolean).map((w) => (w.length <= 2 && /^[A-Z]+$/.test(w) && !["DA", "LO", "DE", "LA", "LE", "DI", "DU", "VAN", "EL"].includes(w)) || ["II", "III", "IV"].includes(w) ? w : w.charAt(0) + w.slice(1).toLowerCase().replace(/([-'’.])(\w)/g, (m, a, b) => a + b.toUpperCase())).join(" ");
+const num = (v) => typeof v === "string" ? parseFloat(v) : v;
+
+const store = {
+  get(k) { try { const x = localStorage.getItem("pa:" + k); return x ? JSON.parse(x) : null; } catch (e) { return null; } },
+  set(k, v) { const s = JSON.stringify(v); if (s.length > 2.5e6) return; try { localStorage.setItem("pa:" + k, s); } catch (e) { try { Object.keys(localStorage).filter((x) => x.startsWith("pa:c:")).forEach((x) => localStorage.removeItem(x)); localStorage.setItem("pa:" + k, s); } catch (e2) {} } },
+};
+const mem = new Map(), inflight = new Map();
+async function get(path, { ttl = 600, slim = (x) => x } = {}) {
+  const key = "c:" + path;
+  const m = mem.get(key); if (m && Date.now() - m.t < ttl * 1000) return m.d;
+  const s = store.get(key); if (s && Date.now() - s.t < ttl * 1000) { mem.set(key, s); return s.d; }
+  if (inflight.has(key)) return inflight.get(key);
+  const p = (async () => {
+    let lastErr;
+    for (let i = 0; i < 3; i++) {
+      try { const r = await fetch(API + path); if (!r.ok) throw new Error("HTTP " + r.status); const d = slim(await r.json()); const rec = { t: Date.now(), d }; mem.set(key, rec); store.set(key, rec); return d; }
+      catch (e) { lastErr = e; await new Promise((res) => setTimeout(res, 400 * (i + 1))); }
+    }
+    if (s) return s.d; // stale is better than nothing
+    throw lastErr;
+  })();
+  inflight.set(key, p); try { return await p; } finally { inflight.delete(key); }
+}
+async function pool(items, n, fn, onProg) { const out = new Array(items.length); let i = 0, done = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; try { out[k] = await fn(items[k], k); } catch (e) { out[k] = null; } done++; onProg && onProg(done, items.length); } })); return out; }
+
+const now = new Date();
+const CUR = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+const seasonLabel = (y) => `${y}-${String((y + 1) % 100).padStart(2, "0")}`;
+const S = { season: CUR, team: null, team2: null, view: "genel", data: null, sortP: { k: "pir", d: -1 }, pMode: "pg", pTeam: "", pQ: "", pMinGp: 3, axX: "usg", axY: "ts", scTeam: "", scMin: 12, round: null, cmpMode: "team", p1: null, p2: null, histTeam: "ULK" };
+const isCur = () => S.season === CUR;
+const ttlFor = (y) => (y === CUR ? 600 : 7 * 86400);
+
+function setStatus(kind, txt) { $("#dot").className = "dot" + (kind === "load" ? " load" : kind === "err" ? " err" : ""); $("#stxt").textContent = txt; }
+
+/* ============================== data ============================== */
+const slimGames = (j) => j.data.map((g) => ({
+  gc: g.gameCode, r: g.round, ph: g.phaseType.code, grp: g.group && g.group.rawName, d: g.utcDate || g.date, pl: g.played,
+  h: g.local.club.code, a: g.road.club.code, hn: g.local.club.abbreviatedName || g.local.club.name, an: g.road.club.abbreviatedName || g.road.club.name,
+  hs: g.local.score, as: g.road.score,
+  hq: g.local.partials ? [1, 2, 3, 4].map((i) => g.local.partials["partials" + i]) : null, aq: g.road.partials ? [1, 2, 3, 4].map((i) => g.road.partials["partials" + i]) : null,
+  ot: g.local.partials && g.local.partials.extraPeriods ? Object.keys(g.local.partials.extraPeriods).length : 0,
+  aud: g.audience, v: g.venue && g.venue.name,
+}));
+const slimTeams = (j) => j.teams.map((t) => { const o = { code: t.team.code, name: t.team.name }; for (const [k, v] of Object.entries(t)) if (k !== "team") o[k] = num(v); return o; });
+const slimPlayers = (j) => j.players.map((p) => { const o = { code: p.player.code, name: p.player.name, age: p.player.age, team: p.player.team.code, teamName: p.player.team.name }; for (const [k, v] of Object.entries(p)) if (k !== "player") o[k] = num(v); return o; });
+const statQ = (y, extra = "") => `?seasonMode=Single&seasonCode=E${y}&statisticMode=PerGame&limit=2000${extra}`;
+
+async function loadSeason(y) {
+  const ttl = ttlFor(y), sc = "E" + y;
+  const [games, tt, ot, ta, oa, pt, pa] = await Promise.all([
+    get(`/v2/competitions/E/seasons/${sc}/games`, { ttl, slim: slimGames }),
+    get(`/v3/competitions/E/statistics/teams/traditional${statQ(y)}`, { ttl, slim: slimTeams }),
+    get(`/v3/competitions/E/statistics/teams/opponentsTraditional${statQ(y)}`, { ttl, slim: slimTeams }),
+    get(`/v3/competitions/E/statistics/teams/advanced${statQ(y)}`, { ttl, slim: slimTeams }),
+    get(`/v3/competitions/E/statistics/teams/opponentsAdvanced${statQ(y)}`, { ttl, slim: slimTeams }),
+    get(`/v3/competitions/E/statistics/players/traditional${statQ(y)}`, { ttl, slim: slimPlayers }),
+    get(`/v3/competitions/E/statistics/players/advanced${statQ(y)}`, { ttl, slim: slimPlayers }),
+  ]);
+  const rsPlayed = games.filter((g) => g.ph === "RS" && g.pl);
+  const lastRS = rsPlayed.length ? d3.max(rsPlayed, (g) => g.r) : null;
+  let standings = null, streaks = null;
+  if (lastRS) {
+    [standings, streaks] = await Promise.all([
+      get(`/v3/competitions/E/seasons/${sc}/rounds/${lastRS}/basicstandings`, { ttl }).catch(() => null),
+      get(`/v3/competitions/E/seasons/${sc}/rounds/${lastRS}/streaks`, { ttl }).catch(() => null),
+    ]);
+  }
+  return build(y, { games, tt, ot, ta, oa, pt, pa, standings, streaks, lastRS });
+}
+
+function poss(t) { return (t.twoPointersAttempted + t.threePointersAttempted) + 0.44 * t.freeThrowsAttempted - t.offensiveRebounds + t.turnovers; }
+
+function build(y, raw) {
+  const { games, tt, ot, ta, oa, pt, pa, standings, streaks, lastRS } = raw;
+  const played = games.filter((g) => g.pl && g.hs != null);
+  const names = new Map();
+  games.forEach((g) => { names.set(g.h, g.hn); names.set(g.a, g.an); });
+  const hca = played.length ? d3.mean(played, (g) => g.hs - g.as) : 3;
+  const byT = (arr) => new Map(arr.map((x) => [x.code, x]));
+  const TT = byT(tt), OT = byT(ot), TA = byT(ta), OA = byT(oa);
+  // team records from games (all phases + RS only)
+  const rec = new Map();
+  const R = (c) => { if (!rec.has(c)) rec.set(c, { w: 0, l: 0, pf: 0, pa: 0, hw: 0, hl: 0, aw: 0, al: 0, cw: 0, cl: 0, otw: 0, otl: 0, seq: [], q: [0, 0, 0, 0], qa: [0, 0, 0, 0], gq: 0, opp: [], log: [] }); return rec.get(c); };
+  for (const g of played.slice().sort((a, b) => (a.d > b.d ? 1 : -1))) {
+    for (const [me, op, ms, os, home, mq, oq] of [[g.h, g.a, g.hs, g.as, true, g.hq, g.aq], [g.a, g.h, g.as, g.hs, false, g.aq, g.hq]]) {
+      const r = R(me), win = ms > os;
+      r[win ? "w" : "l"]++; r.pf += ms; r.pa += os; r[(home ? "h" : "a") + (win ? "w" : "l")]++;
+      if (Math.abs(ms - os) <= 5) r[win ? "cw" : "cl"]++;
+      if (g.ot) r[win ? "otw" : "otl"]++;
+      r.seq.push(win ? "W" : "L"); r.opp.push(op);
+      if (mq && oq && mq.every((x) => x != null)) { for (let i = 0; i < 4; i++) { r.q[i] += mq[i]; r.qa[i] += oq[i]; } r.gq++; }
+      r.log.push({ g, home, opp: op, ms, os, m: ms - os, win });
+    }
+  }
+  // SRS
+  const codes = [...new Set([...rec.keys(), ...tt.map((t) => t.code)])];
+  const srs = new Map(codes.map((c) => [c, 0]));
+  if (played.length) {
+    for (let it = 0; it < 200; it++) {
+      const next = new Map();
+      for (const c of codes) { const r = rec.get(c); if (!r || !r.log.length) { next.set(c, 0); continue; } const adj = d3.mean(r.log, (x) => x.m - (x.home ? hca : -hca) + srs.get(x.opp)); next.set(c, adj); }
+      const mu = d3.mean([...next.values()]); for (const c of codes) srs.set(c, next.get(c) - mu);
+    }
+  }
+  const teams = codes.filter((c) => TT.has(c) || rec.has(c)).map((c) => {
+    const t = TT.get(c), o = OT.get(c), a = TA.get(c) || {}, oa_ = OA.get(c) || {}, r = rec.get(c) || R(c);
+    const gp = r.w + r.l;
+    let pz = null, ortg = null, drtg = null;
+    if (t && o) { pz = (poss(t) + poss(o)) / 2; ortg = 100 * t.pointsScored / pz; drtg = 100 * o.pointsScored / pz; }
+    const pf = gp ? r.pf / gp : null, pA = gp ? r.pa / gp : null;
+    const xw = gp ? gp * Math.pow(pf, K) / (Math.pow(pf, K) + Math.pow(pA, K)) : null;
+    let streak = ""; if (r.seq.length) { const last = r.seq[r.seq.length - 1]; let n = 0; for (let i = r.seq.length - 1; i >= 0 && r.seq[i] === last; i--) n++; streak = (last === "W" ? "G" : "M") + n; }
+    const sos = r.opp.length ? d3.mean(r.opp, (x) => srs.get(x) || 0) : 0;
+    return {
+      code: c, name: names.get(c) || (t && t.name) || c, full: (t && t.name) || names.get(c) || c, gp, w: r.w, l: r.l, pf, pa: pA, diff: gp ? pf - pA : null,
+      home: `${r.hw}-${r.hl}`, away: `${r.aw}-${r.al}`, close: `${r.cw}-${r.cl}`, ots: `${r.otw}-${r.otl}`, last5: r.seq.slice(-5), streak, log: r.log,
+      q: r.gq ? r.q.map((v, i) => (v - r.qa[i]) / r.gq) : [null, null, null, null],
+      pace: pz, ortg, drtg, net: ortg != null ? ortg - drtg : null, xw, luck: xw != null ? r.w - xw : null, srs: srs.get(c) || 0, sos,
+      efg: a.effectiveFieldGoalPercentage, ts: a.trueShootingPercentage, orb: a.offensiveReboundsPercentage, drb: a.defensiveReboundsPercentage, astr: a.assistsRatio, tov: a.turnoversRatio, r3: a.threePointRate, ftr: a.freeThrowsRate,
+      p2: a.pointsFromTwoPointersPercentage, p3: a.pointsFromThreePointersPercentage, pft: a.pointsFromFreeThrowsPercentage,
+      oefg: oa_.effectiveFieldGoalPercentage, ots_: oa_.trueShootingPercentage, otov: oa_.turnoversRatio, oftr: oa_.freeThrowsRate, or3: oa_.threePointRate,
+      fg3: t && t.threePointersAttempted ? 100 * t.threePointersMade / t.threePointersAttempted : null, ofg3: o && o.threePointersAttempted ? 100 * o.threePointersMade / o.threePointersAttempted : null,
+      fg2: t && t.twoPointersAttempted ? 100 * t.twoPointersMade / t.twoPointersAttempted : null, ft: t && t.freeThrowsAttempted ? 100 * t.freeThrowsMade / t.freeThrowsAttempted : null,
+      ppg: t && t.pointsScored, oppg: o && o.pointsScored, rpg: t && t.totalRebounds, apg: t && t.assists, spg: t && t.steals, bpg: t && t.blocks, tpg: t && t.turnovers, pir: t && t.pir, opir: o && o.pir,
+      fpg: t && t.foulsCommited, fdpg: t && t.foulsDrawn, ostl: o && o.steals, oblk: o && o.blocks, t, o,
+    };
+  });
+  const T = new Map(teams.map((t) => [t.code, t]));
+  const rankOf = (key, asc) => { const s = teams.filter((t) => t[key] != null).slice().sort((a, b) => asc ? a[key] - b[key] : b[key] - a[key]); const m = new Map(s.map((t, i) => [t.code, i + 1])); return (c) => m.get(c); };
+  const RK = {}; [["ortg"], ["drtg", 1], ["net"], ["pace"], ["srs"], ["efg"], ["tov", 1], ["orb"], ["ftr"], ["oefg", 1], ["otov"], ["drb"], ["oftr", 1], ["fg3"], ["ofg3", 1], ["r3"], ["astr"], ["ppg"], ["oppg", 1], ["sos"], ["ts"]].forEach(([k, asc]) => (RK[k] = rankOf(k, asc)));
+  // official standings
+  let table = null;
+  if (standings && standings.teams && standings.teams.length) {
+    const st = new Map(((streaks && streaks.teams) || []).map((x) => [x.club.code, x]));
+    table = standings.teams.map((x) => ({ pos: x.position, code: x.club.code, name: x.club.abbreviatedName || x.club.name, gp: x.gamesPlayed, w: x.gamesWon, l: x.gamesLost, pf: x.pointsFor, pa: x.pointsAgainst, diff: num(x.pointsDifference), home: x.homeRecord, away: x.awayRecord, ot: x.overtimeRecord, l10: x.lastTenRecord, form: x.last5Form || [], grp: x.groupName, chg: x.positionChange, lw: st.get(x.club.code) && st.get(x.club.code).longestWinsStreakCurrentSeason }));
+  } else {
+    table = teams.filter((t) => t.gp).sort((a, b) => b.w - a.w || b.diff - a.diff).map((t, i) => ({ pos: i + 1, code: t.code, name: t.name, gp: t.gp, w: t.w, l: t.l, pf: Math.round(t.pf * t.gp), pa: Math.round(t.pa * t.gp), diff: Math.round(t.diff * t.gp), home: t.home, away: t.away, form: t.last5, grp: "" }));
+  }
+  const groups = [...new Set(table.map((x) => x.grp))];
+  // players
+  const PA = new Map(pa.map((p) => [p.code + "|" + p.team, p]));
+  const players = pt.map((p) => {
+    const a = PA.get(p.code + "|" + p.team) || {};
+    const mn = p.minutesPlayed || 0, fga = (p.twoPointersAttempted || 0) + (p.threePointersAttempted || 0), fta = p.freeThrowsAttempted || 0;
+    const tm = T.get(p.team.split(";")[0]);
+    const tmPoss40 = tm && tm.pace ? tm.pace : 72;
+    const usg = mn ? 100 * (fga + 0.44 * fta + (p.turnovers || 0)) / (tmPoss40 * mn / 40) : null;
+    const per = (v) => (mn ? (v * 30) / mn : null);
+    return {
+      id: p.code + "|" + p.team, code: p.code, name: nm(p.name), team: p.team.replace(";", "/"), teams: p.team.split(";"), age: p.age, gp: p.gamesPlayed, gs: p.gamesStarted, min: mn,
+      pts: p.pointsScored, reb: p.totalRebounds, orb: p.offensiveRebounds, drb: p.defensiveRebounds, ast: p.assists, stl: p.steals, tov: p.turnovers, blk: p.blocks, blka: p.blocksAgainst, pf: p.foulsCommited, fd: p.foulsDrawn, pir: p.pir,
+      m2: p.twoPointersMade, a2: p.twoPointersAttempted, m3: p.threePointersMade, a3: p.threePointersAttempted, ftm: p.freeThrowsMade, fta,
+      fg2: p.twoPointersAttempted ? 100 * p.twoPointersMade / p.twoPointersAttempted : null, fg3: p.threePointersAttempted ? 100 * p.threePointersMade / p.threePointersAttempted : null, ftp: fta ? 100 * p.freeThrowsMade / fta : null,
+      ts: fga + fta ? 100 * p.pointsScored / (2 * (fga + 0.44 * fta)) : null, efg: fga ? 100 * ((p.twoPointersMade || 0) + 1.5 * (p.threePointersMade || 0)) / fga : null,
+      astr: a.assistsRatio, tovr: a.turnoversRatio, orbp: a.offensiveReboundsPercentage, drbp: a.defensiveReboundsPercentage, rebp: a.reboundsPercentage, r3: a.threePointAttemptsRatio, ftr: a.freeThrowsRate, astto: a.assistsToTurnoversRatio, poss: a.possesions,
+      usg, pir30: per(p.pir), pts30: per(p.pointsScored), reb30: per(p.totalRebounds), ast30: per(p.assists), stl30: per(p.steals), blk30: per(p.blocks),
+      tot: (k) => (p[k] || 0) * (p.gamesPlayed || 0),
+    };
+  });
+  const rounds = d3.max(teams, (t) => t.gp) || 0;
+  const qual = (p) => p.min >= 12 && p.gp >= Math.max(3, Math.ceil(0.4 * rounds));
+  // trajectory (RS, single group)
+  let traj = null;
+  const rsGroups = [...new Set(games.filter((g) => g.ph === "RS").map((g) => g.grp))];
+  if (rsGroups.length === 1 && lastRS) {
+    traj = [];
+    const rs = played.filter((g) => g.ph === "RS");
+    const rsTeams = [...new Set(rs.flatMap((g) => [g.h, g.a]))];
+    for (let r = 1; r <= lastRS; r++) {
+      const w = new Map(rsTeams.map((c) => [c, 0])), df = new Map(rsTeams.map((c) => [c, 0]));
+      rs.filter((g) => g.r <= r).forEach((g) => { w.set(g.hs > g.as ? g.h : g.a, w.get(g.hs > g.as ? g.h : g.a) + 1); df.set(g.h, df.get(g.h) + g.hs - g.as); df.set(g.a, df.get(g.a) + g.as - g.hs); });
+      const ord = rsTeams.slice().sort((a, b) => w.get(b) - w.get(a) || df.get(b) - df.get(a));
+      rsTeams.forEach((c) => traj.push({ r, code: c, w: w.get(c), rank: ord.indexOf(c) + 1 }));
+    }
+  }
+  return { y, games, played, teams, T, RK, table, groups, players, qual, rounds, hca, srs, traj, lastRS, names, upcoming: games.filter((g) => !g.pl).sort((a, b) => (a.d > b.d ? 1 : -1)) };
+}
+
+const winP = (D, h, a) => { const m = (D.srs.get(h) || 0) - (D.srs.get(a) || 0) + D.hca; return { m, p: Phi(m / SD) }; };
+const tName = (c) => (S.data && S.data.T.get(c) && S.data.T.get(c).name) || (S.data && S.data.names.get(c)) || c;
+
+/* ============================== chart helpers ============================== */
+function tipFor(el) { let t = el.querySelector(":scope > .tip"); if (!t) { t = h("div", { class: "tip", hidden: true }); el.append(t); } return t; }
+function showTip(el, t, ev, lines) { t.replaceChildren(...lines.flatMap((l, i) => [i ? h("br") : null, i === 0 ? h("b", {}, l) : l]).filter(Boolean)); t.hidden = false; const r = el.getBoundingClientRect(); let x = ev.clientX - r.left + 12, y = ev.clientY - r.top + 12; const w = t.offsetWidth, hh = t.offsetHeight; if (x + w > r.width) x = Math.max(0, ev.clientX - r.left - w - 12); if (y + hh > r.height + 30) y = Math.max(0, ev.clientY - r.top - hh - 12); t.style.left = x + "px"; t.style.top = y + "px"; }
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COL = () => ({ a: css("--accent"), b: css("--accent2"), c: css("--accent3"), good: css("--good"), bad: css("--bad"), muted: css("--muted"), line: css("--line"), fg: css("--fg"), soft: css("--soft") });
+const PALETTE = () => [css("--accent"), css("--accent2"), css("--accent3"), "#2f9e44", "#e64980", "#0ca678", "#f08c00", "#5c7cfa"];
+
+function chartBox(el, H) { el.replaceChildren(); const W = Math.max(280, el.clientWidth || 600); const svg = d3.select(el).append("svg").attr("width", W).attr("height", H).attr("role", "img"); return { W, H, svg, tip: tipFor(el) }; }
+
+function scatter(el, data, o) {
+  const { W, H, svg, tip } = chartBox(el, o.H || 380); svg.attr("aria-label", o.label || "Dağılım grafiği");
+  const m = { t: 14, r: 18, b: 42, l: 48 }; const C = COL();
+  if (!data.length) { svg.append("text").attr("x", W / 2).attr("y", 60).attr("text-anchor", "middle").text("Bu filtreye uyan veri yok."); return; }
+  const x = d3.scaleLinear().domain(d3.extent(data, o.x)).nice().range([m.l, W - m.r]);
+  const y = d3.scaleLinear().domain(d3.extent(data, o.y)).nice().range(o.invY ? [m.t, H - m.b] : [H - m.b, m.t]);
+  svg.append("g").attr("class", "gr").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(W - m.l - m.r)).tickFormat(""));
+  svg.append("g").attr("class", "ax").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 85))).tickFormat((v) => tr(v)));
+  svg.append("g").attr("class", "ax").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickFormat((v) => tr(v)));
+  svg.append("text").attr("x", W - m.r).attr("y", H - 6).attr("text-anchor", "end").text(o.xl + " →");
+  svg.append("text").attr("x", m.l + 6).attr("y", m.t + 2).attr("dy", ".7em").text((o.invY ? "↑ " : "↑ ") + o.yl);
+  const mx = d3.mean(data, o.x), my = d3.mean(data, o.y);
+  svg.append("line").attr("x1", x(mx)).attr("x2", x(mx)).attr("y1", m.t).attr("y2", H - m.b).attr("stroke", C.muted).attr("stroke-dasharray", "3 4").attr("opacity", .6);
+  svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(my)).attr("y2", y(my)).attr("stroke", C.muted).attr("stroke-dasharray", "3 4").attr("opacity", .6);
+  if (o.quads) { const q = o.quads; const pos = [[W - m.r - 4, o.invY ? m.t + 14 : m.t + 14, "end", q[0]], [m.l + 6, o.invY ? H - m.b - 6 : H - m.b - 6, "start", q[1]]]; pos.forEach(([px, py, an, t]) => svg.append("text").attr("x", px).attr("y", py).attr("text-anchor", an).style("font-size", "10.5px").style("font-weight", 600).attr("fill", C.muted).text(t)); }
+  const r = o.r || (() => 6);
+  const g = svg.append("g").selectAll("g").data(data).join("g").attr("transform", (d) => `translate(${x(o.x(d))},${y(o.y(d))})`).style("cursor", o.click ? "pointer" : null);
+  g.append("circle").attr("r", r).attr("fill", (d) => o.color ? o.color(d) : C.a).attr("fill-opacity", o.op || .8).attr("stroke", css("--panel")).attr("stroke-width", 1.2);
+  if (o.text) g.filter((d) => o.text(d)).append("text").attr("x", (d) => r(d) + 3).attr("dy", ".35em").text((d) => o.text(d)).style("font-size", "10px").attr("fill", C.fg);
+  g.on("mousemove", (ev, d) => showTip(el, tip, ev, o.tip(d))).on("mouseleave", () => (tip.hidden = true));
+  if (o.click) g.on("click", (ev, d) => o.click(d));
+}
+
+function bars(el, data, o) {
+  // vertical bars with signed values
+  const { W, H, svg, tip } = chartBox(el, o.H || 220); svg.attr("aria-label", o.label || "Çubuk grafik");
+  const m = { t: 18, r: 8, b: o.bottom || 30, l: 40 }; const C = COL();
+  const ext = Math.max(o.minExt || 1, d3.max(data, (d) => Math.abs(o.v(d))) || 1);
+  const x = d3.scaleBand().domain(data.map((d, i) => i)).range([m.l, W - m.r]).padding(o.pad ?? .25);
+  const y = d3.scaleLinear().domain(o.pos ? [0, ext] : [-ext, ext]).nice().range([H - m.b, m.t]);
+  svg.append("g").attr("class", "gr").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(""));
+  svg.append("g").attr("class", "ax").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => tr(v)));
+  svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", C.muted);
+  const b = svg.append("g").selectAll("rect").data(data).join("rect").attr("x", (d, i) => x(i)).attr("width", x.bandwidth()).attr("y", (d) => y(Math.max(0, o.v(d)))).attr("height", (d) => Math.max(1, Math.abs(y(o.v(d)) - y(0)))).attr("rx", 2)
+    .attr("fill", (d) => o.fill ? o.fill(d) : (o.v(d) >= 0 ? C.good : C.bad)).attr("stroke", (d) => o.stroke ? o.stroke(d) : "none").attr("stroke-width", 1.5);
+  if (o.lab) svg.append("g").selectAll("text").data(data).join("text").attr("x", (d, i) => x(i) + x.bandwidth() / 2).attr("y", H - m.b + 13).attr("text-anchor", "middle").style("font-size", x.bandwidth() < 22 ? "8px" : "10px").text((d) => o.lab(d));
+  if (o.lab2) svg.append("g").selectAll("text").data(data).join("text").attr("x", (d, i) => x(i) + x.bandwidth() / 2).attr("y", H - m.b + 25).attr("text-anchor", "middle").style("font-size", "9px").text((d) => o.lab2(d));
+  if (o.vals) svg.append("g").selectAll("text").data(data).join("text").attr("x", (d, i) => x(i) + x.bandwidth() / 2).attr("y", (d) => o.v(d) >= 0 ? y(o.v(d)) - 4 : y(o.v(d)) + 12).attr("text-anchor", "middle").attr("fill", C.fg).style("font-size", "11px").text((d) => o.vals(d));
+  if (o.tip) b.on("mousemove", (ev, d) => showTip(el, tip, ev, o.tip(d))).on("mouseleave", () => (tip.hidden = true));
+  if (o.click) b.style("cursor", "pointer").on("click", (ev, d) => o.click(d));
+}
+
+function lines(el, series, o) {
+  // series: [{name, color, pts:[{x,y}], width}]
+  const { W, H, svg, tip } = chartBox(el, o.H || 300); svg.attr("aria-label", o.label || "Çizgi grafik");
+  const m = { t: 14, r: o.rpad || 16, b: 34, l: 44 }; const C = COL();
+  const all = series.flatMap((s) => s.pts).filter((p) => p.y != null && !isNaN(p.y));
+  if (!all.length) { svg.append("text").attr("x", W / 2).attr("y", 60).attr("text-anchor", "middle").text("Veri yok."); return; }
+  const x = d3.scaleLinear().domain(o.xd || d3.extent(all, (p) => p.x)).range([m.l, W - m.r]);
+  const yd = o.yd || d3.extent(all, (p) => p.y); const y = d3.scaleLinear().domain(yd).nice().range(o.invY ? [m.t, H - m.b] : [H - m.b, m.t]);
+  svg.append("g").attr("class", "gr").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(W - m.l - m.r)).tickFormat(""));
+  svg.append("g").attr("class", "ax").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.min(o.xticks || 12, Math.floor(W / 55))).tickFormat(o.xf || ((v) => v)));
+  svg.append("g").attr("class", "ax").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickFormat(o.yf || ((v) => tr(v))));
+  if (o.yl) svg.append("text").attr("x", m.l + 6).attr("y", m.t).attr("dy", ".7em").text(o.yl);
+  if (o.zero) svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", C.muted).attr("stroke-dasharray", "3 3");
+  const ln = d3.line().defined((p) => p.y != null && !isNaN(p.y)).x((p) => x(p.x)).y((p) => y(p.y));
+  const ps = svg.append("g").selectAll("path").data(series).join("path").attr("d", (s) => ln(s.pts)).attr("fill", "none").attr("stroke", (s) => s.color || C.muted).attr("stroke-width", (s) => s.width || 2).attr("opacity", (s) => s.op ?? 1).attr("stroke-linejoin", "round");
+  series.filter((s) => s.dots).forEach((s) => svg.append("g").selectAll("circle").data(s.pts.filter((p) => p.y != null)).join("circle").attr("cx", (p) => x(p.x)).attr("cy", (p) => y(p.y)).attr("r", 3).attr("fill", s.color));
+  if (o.endLabels) svg.append("g").selectAll("text").data(series.filter((s) => s.label !== false)).join("text").attr("x", (s) => x(s.pts[s.pts.length - 1].x) + 5).attr("y", (s) => y(s.pts[s.pts.length - 1].y)).attr("dy", ".35em").style("font-size", "9.5px").attr("fill", (s) => s.width > 2 ? C.fg : C.muted).text((s) => s.name);
+  const focus = svg.append("line").attr("y1", m.t).attr("y2", H - m.b).attr("stroke", C.muted).attr("opacity", 0);
+  svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b).attr("fill", "transparent")
+    .on("mousemove", (ev) => {
+      const [px, py] = d3.pointer(ev); const xv = Math.round(x.invert(px));
+      if (o.hover) { const near = o.hover(xv, y.invert(py)); if (near) { ps.attr("opacity", (s) => s.name === near ? 1 : .12).attr("stroke-width", (s) => s.name === near ? 3 : s.width || 2); } }
+      focus.attr("x1", x(xv)).attr("x2", x(xv)).attr("opacity", .5);
+      const L = o.tipLines ? o.tipLines(xv, y.invert(py)) : [String(xv), ...series.map((s) => { const p = s.pts.find((q) => q.x === xv); return p && p.y != null ? `${s.name}: ${o.vf ? o.vf(p.y) : f1(p.y)}` : null; }).filter(Boolean)];
+      if (L) showTip(el, tip, ev, L);
+    }).on("mouseleave", () => { tip.hidden = true; focus.attr("opacity", 0); ps.attr("opacity", (s) => s.op ?? 1).attr("stroke-width", (s) => s.width || 2); });
+}
+
+function pctBars(rowsDef, getVal, pool, me, rankAsc) {
+  const wrap = h("div", { class: "pct" });
+  rowsDef.forEach(([label, key, asc, fmt]) => {
+    const vals = pool.map((p) => getVal(p, key)).filter((v) => v != null && !isNaN(v));
+    const v = getVal(me, key); if (v == null || isNaN(v)) return;
+    const better = vals.filter((x) => (asc ? x > v : x < v)).length; const p = vals.length > 1 ? Math.round(100 * better / (vals.length - 1)) : 50;
+    const rank = vals.filter((x) => (asc ? x < v : x > v)).length + 1;
+    const col = key === "pace" || key === "age" ? css("--muted") : p >= 70 ? css("--good") : p <= 30 ? css("--bad") : css("--accent2");
+    wrap.append(h("span", {}, label), h("div", { class: "b", title: `${rank}. / ${vals.length}` }, h("i", { style: `width:${Math.max(3, p)}%;background:${col}` })), h("span", { class: "v" }, (fmt || f1)(v)), h("span", { class: "r" }, rank + "."));
+  });
+  return wrap;
+}
+
+function table(cols, rows, o = {}) {
+  // cols: [{k,label,f,l(left),sort}]
+  const t = h("table", { class: "t" }); const thead = h("thead"), tb = h("tbody");
+  const hr = h("tr"); cols.forEach((c) => { const th = h("th", { class: (c.l ? "l " : "") + (o.onSort && c.sort !== false ? "s" : "") + (o.sortK === c.k ? " sorted" : ""), title: c.title || null }, c.label + (o.sortK === c.k ? (o.sortD > 0 ? " ▲" : " ▼") : "")); if (o.onSort && c.sort !== false) th.addEventListener("click", () => o.onSort(c.k)); hr.append(th); }); thead.append(hr);
+  rows.forEach((r, i) => { const row = h("tr", { class: (o.cls ? o.cls(r, i) : "") + (o.click ? " go" : "") }); if (o.click) { row.tabIndex = 0; row.addEventListener("click", () => o.click(r)); row.addEventListener("keydown", (e) => e.key === "Enter" && o.click(r)); } cols.forEach((c) => { const v = c.f ? c.f(r, i) : r[c.k]; const td = h("td", { class: (c.l ? "l " : "") + (c.cls ? c.cls(r) : "") }); if (v instanceof Node) td.append(v); else td.textContent = v == null ? "–" : v; row.append(td); }); tb.append(row); });
+  t.append(thead, tb); return h("div", { class: "tw", style: o.maxH ? `max-height:${o.maxH}px;overflow:auto` : null }, t);
+}
+const codeTag = (c, n) => h("span", {}, h("span", { class: "code" }, c), n || tName(c));
+const formTag = (arr) => h("span", { class: "form", "aria-label": arr.join("") }, ...arr.map((x) => h("i", { class: x })));
+const card = (title, note, ...body) => h("section", { class: "card" }, h("h2", {}, title), note ? h("p", { class: "note" }, note) : null, ...body);
+const kpi = (l, v, s) => h("div", { class: "kpi" }, h("div", { class: "l" }, l), h("div", { class: "v" }, v), h("div", { class: "s" }, s || ""));
+const chartEl = (fn, minH) => { const el = h("div", { class: "chart", style: minH ? `min-height:${minH}px` : null }); requestAnimationFrame(() => { try { fn(el); } catch (e) { console.error(e); el.textContent = "Grafik çizilemedi."; } }); el._draw = fn; return el; };
+const teamSelect = (val, onch, includeAll, id) => { const s = h("select", { "aria-label": "Takım", id: id || null }); if (includeAll) s.append(new Option("Tüm takımlar", "")); S.data.teams.filter((t) => t.gp || t.t).slice().sort((a, b) => a.name.localeCompare(b.name, "tr")).forEach((t) => s.append(new Option(t.name, t.code))); s.value = val || ""; s.onchange = () => onch(s.value); return s; };
+
+/* ============================== views ============================== */
+const V = {};
+
+V.genel = () => {
+  const D = S.data, T = D.teams.filter((t) => t.gp);
+  if (!T.length) return [card("Sezon henüz başlamadı", "Bu sezon için oynanmış maç yok. Fikstür ve tahminler için Tahmin sekmesine bakın.")];
+  const by = (k, asc) => T.filter((t) => t[k] != null).slice().sort((a, b) => asc ? a[k] - b[k] : b[k] - a[k])[0];
+  const lead = D.table[0], bo = by("ortg"), bd = by("drtg", 1), bs = by("srs"), lucky = by("luck"), unlucky = by("luck", 1);
+  const hw = D.played.filter((g) => g.hs > g.as).length;
+  const avgTot = d3.mean(D.played, (g) => g.hs + g.as);
+  const otN = D.played.filter((g) => g.ot).length, closeN = D.played.filter((g) => Math.abs(g.hs - g.as) <= 5).length;
+  const out = [];
+  out.push(h("div", {}, h("h1", { class: "hero" }, `EuroLeague ${seasonLabel(D.y)}`),
+    h("p", { class: "lede" }, `${D.played.length} maç oynandı. Zirvede `, h("b", {}, `${lead.name} (${lead.w}-${lead.l})`), " var. Ligin en verimli hücumu ", h("b", {}, `${bo.name} (${f1(bo.ortg)})`), ", en sıkı savunması ", h("b", {}, `${bd.name} (${f1(bd.drtg)})`), ". Rakip gücü düzeltilmiş en güçlü takım ", h("b", {}, `${bs.name} (SRS ${sg(bs.srs)})`), ".")));
+  out.push(h("div", { class: "kpis" },
+    kpi("Lider", lead.name, `${lead.w}-${lead.l}`), kpi("En iyi hücum", f1(bo.ortg), bo.name + " · 100 hücumda sayı"), kpi("En iyi savunma", f1(bd.drtg), bd.name + " · 100 hücumda yenen"),
+    kpi("Lig temposu", f1(d3.mean(T, (t) => t.pace)), "40 dakikada hücum"), kpi("Ev sahibi avantajı", sg(D.hca), `ev sahibi galibiyeti ${pc(100 * hw / D.played.length)}`),
+    kpi("Maç başı toplam sayı", f1(avgTot), `${closeN} maç ≤5 sayı farkla, ${otN} uzatma`)));
+  // standings
+  const st = D.table;
+  const stCols = [
+    { k: "pos", label: "#" }, { k: "name", label: "Takım", l: 1, f: (r) => codeTag(r.code, r.name) }, { k: "w", label: "G" }, { k: "l", label: "M" },
+    { k: "diff", label: "Averaj", f: (r) => sg(r.diff), cls: (r) => r.diff >= 0 ? "pos" : "neg" },
+    { k: "ortg", label: "Hücum", f: (r) => f1(D.T.get(r.code) && D.T.get(r.code).ortg) }, { k: "drtg", label: "Savunma", f: (r) => f1(D.T.get(r.code) && D.T.get(r.code).drtg) },
+    { k: "net", label: "Net", f: (r) => sg(D.T.get(r.code) && D.T.get(r.code).net), cls: (r) => (D.T.get(r.code) || {}).net >= 0 ? "pos" : "neg" },
+    { k: "srs", label: "SRS", f: (r) => sg(D.T.get(r.code) && D.T.get(r.code).srs), title: "Rakip gücüne göre düzeltilmiş reyting" },
+    { k: "sos", label: "Fikstür zorluğu", f: (r) => sg(D.T.get(r.code) && D.T.get(r.code).sos), title: "Karşılaşılan rakiplerin ortalama SRS'i" },
+    { k: "pace", label: "Tempo", f: (r) => f1(D.T.get(r.code) && D.T.get(r.code).pace) },
+    { k: "xw", label: "Bekl. G", f: (r) => f1(D.T.get(r.code) && D.T.get(r.code).xw) },
+    { k: "luck", label: "Şans", f: (r) => sg(D.T.get(r.code) && D.T.get(r.code).luck) },
+    { k: "home", label: "İç saha" }, { k: "away", label: "Dep." }, { k: "close", label: "≤5 sayı", f: (r) => (D.T.get(r.code) || {}).close }, { k: "ots", label: "Uzatma", f: (r) => (D.T.get(r.code) || {}).ots },
+    { k: "form", label: "Son 5", l: 1, f: (r) => formTag(r.form) }, { k: "streak", label: "Seri", f: (r) => (D.T.get(r.code) || {}).streak },
+  ];
+  const nGrp = D.groups.length;
+  const stTables = D.groups.map((g) => { const rows = st.filter((r) => r.grp === g); return h("div", {}, nGrp > 1 ? h("h3", {}, g) : null, table(stCols, rows, { cls: (r) => nGrp > 1 ? "" : r.pos <= 6 ? "po" : r.pos <= 10 ? "pi" : "", click: (r) => { S.team = r.code; go("takim"); } })); });
+  out.push(card("Puan durumu", `Resmî sıralama (${D.lastRS || "–"}. tur sonrası). Satıra tıklayınca takım analizi açılır.${nGrp > 1 ? "" : " Yeşil çizgi play-off (1-6), sarı çizgi play-in (7-10) bölgesi."} SRS rakip gücünü hesaba katar; "Şans" sayı farkına göre beklenenden fazla ya da az kazanılan maç sayısıdır.`, ...stTables));
+  // insights
+  const ins = [];
+  if (lucky && lucky.luck > 1) ins.push(`${lucky.name}, sayı farkının söylediğinden ${f1(lucky.luck)} maç fazla kazandı; yakın maçlarda ${lucky.close} derecesi var.`);
+  if (unlucky && unlucky.luck < -1) ins.push(`${unlucky.name} ise ${f1(-unlucky.luck)} maç eksik kazandı; performansı tablodaki yerinden daha iyi.`);
+  const hardest = by("sos"), easiest = by("sos", 1); if (hardest) ins.push(`En zor fikstür ${hardest.name} (rakip ort. SRS ${sg(hardest.sos)}), en kolayı ${easiest.name} (${sg(easiest.sos)}).`);
+  const fast = by("pace"), slow = by("pace", 1); ins.push(`En hızlı oynayan ${fast.name} (${f1(fast.pace)} hücum), en yavaşı ${slow.name} (${f1(slow.pace)}).`);
+  const q4 = T.filter((t) => t.q[3] != null).slice().sort((a, b) => b.q[3] - a.q[3]); if (q4.length) ins.push(`Son çeyreklerin en iyisi ${q4[0].name} (maç başı ${sg(q4[0].q[3])}), en kötüsü ${q4[q4.length - 1].name} (${sg(q4[q4.length - 1].q[3])}).`);
+  const three = by("r3"); if (three) ins.push(`Şutlarının en büyük kısmını üçlükten kullanan takım ${three.name} (%${f0(three.r3)}).`);
+  out.push(card("Öne çıkanlar", null, h("ul", { style: "margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px" }, ...ins.map((x) => h("li", {}, x)))));
+  const tr3 = new Set(["ULK", "IST", "BES", "DAR", "TTK", "GAL", "BSK", "KSK"]);
+  out.push(h("div", { class: "grid" },
+    card("Hücum ve savunma verimliliği", "Sağ üst köşe hem verimli hücum eden hem az sayı yiyen takımlar. Savunma ekseni ters: yukarısı daha iyi savunma. Kesikli çizgiler lig ortalaması. Türk takımları turuncu.",
+      chartEl((el) => scatter(el, T.filter((t) => t.ortg != null), { x: (d) => d.ortg, y: (d) => d.drtg, invY: true, xl: "Hücum reytingi", yl: "Savunma (yukarısı iyi)", text: (d) => d.code, quads: ["Elit", "Zayıf"],
+        color: (d) => tr3.has(d.code) ? css("--accent") : css("--accent2"), tip: (d) => [d.name, `Hücum ${f1(d.ortg)} (${D.RK.ortg(d.code)}.) · Savunma ${f1(d.drtg)} (${D.RK.drtg(d.code)}.)`, `Net ${sg(d.net)} · SRS ${sg(d.srs)} · ${d.w}-${d.l}`], click: (d) => { S.team = d.code; go("takim"); }, label: "Takım verimlilik dağılımı" }), 380)),
+    card("Gerçek ve beklenen galibiyet", "Çapraz çizginin üstündekiler sayı farklarının gösterdiğinden fazla kazandı (şanslı ya da yakın maçlarda iyi).",
+      chartEl((el) => {
+        scatter(el, T.filter((t) => t.xw != null), { x: (d) => d.xw, y: (d) => d.w, xl: "Beklenen galibiyet", yl: "Gerçek galibiyet", text: (d) => d.code, color: (d) => d.luck > 0 ? css("--good") : css("--bad"), tip: (d) => [d.name, `${d.w} galibiyet, beklenen ${f1(d.xw)}`, `Şans ${sg(d.luck)} · ≤5 sayı ${d.close}`], click: (d) => { S.team = d.code; go("takim"); } });
+      }, 380))));
+  if (D.traj) {
+    const lc = D.table[0].code; const hl = { [lc]: css("--accent2"), ULK: css("--accent"), IST: css("--accent3") };
+    if (S.team && !hl[S.team]) hl[S.team] = "#2f9e44";
+    const ser = d3.groups(D.traj, (d) => d.code).map(([c, v]) => ({ name: c, color: hl[c] || css("--muted"), width: hl[c] ? 2.6 : 1.1, op: hl[c] ? 1 : .45, pts: v.sort((a, b) => a.r - b.r).map((d) => ({ x: d.r, y: d.rank, w: d.w })) })).sort((a, b) => (hl[a.name] ? 1 : 0) - (hl[b.name] ? 1 : 0));
+    out.push(card("Tur tur sıralama seyri", "Her turdan sonraki sıra (galibiyet, sonra averaj). Grafiğin üzerinde gezinince en yakın takımın çizgisi öne çıkar.",
+      chartEl((el) => lines(el, ser, { H: 380, invY: true, yd: [1, d3.max(D.traj, (d) => d.rank)], xd: [1, D.lastRS], xf: (v) => v + ".", endLabels: true, rpad: 44, yf: (v) => v,
+        hover: (xv, yv) => { const rk = Math.round(yv); const r = D.traj.find((d) => d.r === xv && d.rank === rk); return r && r.code; },
+        tipLines: (xv, yv) => { const rk = Math.round(yv); const r = D.traj.find((d) => d.r === xv && d.rank === rk); return r ? [tName(r.code), `${xv}. tur sonrası ${rk}. sıra, ${r.w} galibiyet`] : null; }, label: "Sıralama seyri" }), 380)));
+  }
+  // four factors heat
+  const ff = [["eFG%", "efg"], ["TOV%", "tov", 1], ["ORB%", "orb"], ["FTr", "ftr"], ["Rakip eFG%", "oefg", 1], ["Rakip TOV%", "otov"], ["DRB%", "drb"], ["Rakip FTr", "oftr", 1], ["3P%", "fg3"], ["Rakip 3P%", "ofg3", 1], ["Asist oranı", "astr"], ["3'lük payı", "r3", null]];
+  const n = T.length;
+  const heat = (r, k, asc) => { if (asc === null || r[k] == null) return ""; const rk = D.RK[k] ? D.RK[k](r.code) : null; if (!rk) return ""; const q = (rk - 1) / Math.max(1, n - 1); const c = q < .5 ? css("--good") : css("--bad"); return `background:color-mix(in srgb, ${c} ${Math.round(Math.abs(q - .5) * 2 * 38)}%, transparent)`; };
+  const ffCols = [{ k: "name", label: "Takım", l: 1, f: (r) => codeTag(r.code, r.name) }, ...ff.map(([lab, k, asc]) => ({ k, label: lab, f: (r) => { const s = h("span", { style: heat(r, k, asc) + ";padding:2px 6px;border-radius:4px;display:inline-block;min-width:44px" }, f1(r[k])); return s; } }))];
+  ["astr", "r3"].forEach((k) => { if (!D.RK[k]) D.RK[k] = () => null; });
+  out.push(card("Dört faktör ısı haritası", "Dean Oliver'ın dört faktörü hücum ve savunmada. Renk takımın ligdeki sırasını gösterir: yeşil iyi, kırmızı zayıf. Sütun başlığına göre değil, puan sırasına göre dizilidir.", table(ffCols, D.table.map((r) => D.T.get(r.code)).filter(Boolean), { click: (r) => { S.team = r.code; go("takim"); } })));
+  // power ranking bars
+  const pr = T.slice().sort((a, b) => b.srs - a.srs);
+  out.push(card("Güç sıralaması (SRS)", "Rakip gücü ve saha avantajı düzeltilmiş sayı farkı. Puan durumundan farklı olarak kimi yendiğinizi de hesaba katar.",
+    chartEl((el) => bars(el, pr, { H: 260, v: (d) => d.srs, lab: (d) => d.code, vals: (d) => (Math.abs(d.srs) >= 1 ? f1(d.srs) : ""), tip: (d) => [d.name, `SRS ${sg(d.srs)} · fikstür ${sg(d.sos)}`, `Puan durumu: ${D.table.find((x) => x.code === d.code)?.pos ?? "–"}.`], click: (d) => { S.team = d.code; go("takim"); }, label: "SRS güç sıralaması" }), 260)));
+  // league distributions
+  const margins = D.played.map((g) => Math.abs(g.hs - g.as));
+  const bins = d3.bin().thresholds([0, 3, 6, 10, 15, 20, 30, 100])(margins);
+  out.push(h("div", { class: "grid" },
+    card("Maçlar ne kadar çekişmeli?", "Maçların bitiş farkına göre dağılımı.", chartEl((el) => bars(el, bins, { H: 220, pos: 1, v: (d) => d.length, fill: () => css("--accent2"), lab: (d) => d.x1 >= 100 ? `${d.x0}+` : `${d.x0 === 0 ? 1 : d.x0}-${d.x1 - 1}`, vals: (d) => d.length, tip: (d) => [`${d.x0 === 0 ? 1 : d.x0}-${d.x1 >= 100 ? "+" : d.x1 - 1} sayı fark`, `${d.length} maç (%${f0(100 * d.length / margins.length)})`], label: "Sayı farkı dağılımı" }), 220)),
+    card("Çeyreklere göre ev sahibi farkı", "Ev sahibi takımın her çeyrekte ortalama ne kadar önde bitirdiği.", chartEl((el) => { const g = D.played.filter((x) => x.hq && x.aq && x.hq.every((v) => v != null)); const q = [0, 1, 2, 3].map((i) => ({ i, v: d3.mean(g, (x) => x.hq[i] - x.aq[i]) })); bars(el, q, { H: 220, v: (d) => d.v, lab: (d) => `${d.i + 1}. çeyrek`, vals: (d) => sg(d.v), minExt: 1.5, label: "Çeyrek bazında ev sahibi avantajı" }); }, 220))));
+  return out;
+};
+
+V.takim = () => {
+  const D = S.data; const T = D.teams.filter((t) => t.gp || t.t);
+  if (!S.team || !D.T.has(S.team)) S.team = D.T.has("ULK") ? "ULK" : (D.table[0] || T[0]).code;
+  const t = D.T.get(S.team); const out = [];
+  out.push(h("div", { class: "row" }, h("span", { class: "lbl" }, "Takım"), teamSelect(S.team, (v) => { S.team = v; render(); }),
+    ...["ULK", "IST", "BES"].filter((c) => D.T.has(c)).map((c) => h("button", { class: "chip" + (S.team === c ? " on" : ""), onclick: () => { S.team = c; render(); } }, tName(c)))));
+  const stRow = D.table.find((r) => r.code === t.code);
+  out.push(h("div", {}, h("h1", { class: "hero" }, t.full), h("p", { class: "lede" }, `${seasonLabel(D.y)} · ${t.w}-${t.l}`, stRow ? ` · ${stRow.pos}. sıra` : "", ` · SRS ${sg(t.srs)} (${D.RK.srs(t.code)}.)`)));
+  out.push(h("div", { class: "kpis" },
+    kpi("Net reyting", sg(t.net), `ligde ${D.RK.net(t.code) || "–"}.`), kpi("Hücum", f1(t.ortg), `ligde ${D.RK.ortg(t.code) || "–"}.`), kpi("Savunma", f1(t.drtg), `ligde ${D.RK.drtg(t.code) || "–"}.`),
+    kpi("Tempo", f1(t.pace), `ligde ${D.RK.pace(t.code) || "–"}. en hızlı`), kpi("Beklenen galibiyet", f1(t.xw), `şans ${sg(t.luck)}`), kpi("Fikstür zorluğu", sg(t.sos), `ligde ${D.RK.sos(t.code) || "–"}. en zor`)));
+  out.push(h("div", { class: "split" }, ...[["İç saha", t.home], ["Deplasman", t.away], ["≤5 sayı", t.close], ["Uzatma", t.ots], ["Seri", t.streak], ["Sayı / maç", f1(t.pf)], ["Yenen / maç", f1(t.pa)], ["PIR / maç", f1(t.pir)]].map(([a, b]) => h("div", {}, h("span", {}, a), h("b", {}, b ?? "–")))));
+  const defs = [["Hücum reytingi", "ortg"], ["Savunma reytingi", "drtg", 1], ["eFG%", "efg"], ["TS%", "ts"], ["2P%", "fg2"], ["3P%", "fg3"], ["Serbest atış %", "ft"], ["Top kaybı oranı", "tov", 1], ["Hücum rib. payı", "orb"], ["Savunma rib. payı", "drb"], ["Serbest atış oranı", "ftr"], ["Asist oranı", "astr"], ["3'lük deneme payı", "r3"], ["Rakip eFG%", "oefg", 1], ["Rakip 3P%", "ofg3", 1], ["Rakibe top kaybı", "otov"], ["Rakip FTr", "oftr", 1], ["Top çalma / maç", "spg"], ["Blok / maç", "bpg"], ["Tempo", "pace"]];
+  out.push(h("div", { class: "grid" },
+    card("Lig içindeki profil", "Çubuk ne kadar uzunsa takım o göstergede ligde o kadar üstte (yüzdelik). Sağdaki sayı lig sırası.", pctBars(defs, (x, k) => x[k], T, t)),
+    h("div", { style: "display:flex;flex-direction:column;gap:20px;min-width:0" },
+      card("Çeyrek bazında fark", "Maç başına çeyrek sonuçları (uzatmalar hariç).", chartEl((el) => bars(el, t.q.map((v, i) => ({ v, i })), { H: 200, v: (d) => d.v ?? 0, lab: (d) => `${d.i + 1}. çeyrek`, vals: (d) => sg(d.v), minExt: 2, label: "Çeyrek farkları" }), 200)),
+      card("Sayılar nereden geliyor?", "Takımın sayılarının ikilik, üçlük ve serbest atıştan gelen payı, lig ortalamasıyla.", (() => {
+        const lg = ["p2", "p3", "pft"].map((k) => d3.mean(T, (x) => x[k]));
+        const mk = (vals, lab) => h("div", { style: "display:flex;flex-direction:column;gap:4px" }, h("span", { class: "lbl" }, lab), h("div", { class: "prob", style: "height:22px" }, ...vals.map((v, i) => h("span", { style: `width:${v}%;background:${[css("--accent2"), css("--accent"), css("--accent3")][i]}` }, v >= 9 ? `${["2'lik", "3'lük", "SA"][i]} %${f0(v)}` : ""))));
+        return h("div", { style: "display:flex;flex-direction:column;gap:10px" }, mk([t.p2, t.p3, t.pft], t.name), mk(lg, "Lig ortalaması"));
+      })()))));
+  // game log
+  const log = t.log.slice().sort((a, b) => (a.g.d > b.g.d ? 1 : -1));
+  if (log.length) {
+    const roll = log.map((x, i) => ({ x: i + 1, y: d3.mean(log.slice(Math.max(0, i - 4), i + 1), (z) => z.m) }));
+    out.push(card("Maç maç sonuçlar", "Her çubuk bir maç: yukarısı galibiyet. Dolu çubuk iç saha, çerçeveli çubuk deplasman. Çubuğa tıklayınca maç detayı açılır. Altındaki çizgi son 5 maçın ortalama sayı farkı (form).",
+      chartEl((el) => bars(el, log, { H: 240, bottom: 40, v: (d) => d.m, minExt: 10, fill: (d) => d.home ? (d.win ? css("--good") : css("--bad")) : "transparent", stroke: (d) => d.win ? css("--good") : css("--bad"), lab: (d) => d.opp, lab2: (d) => d.g.ph === "RS" ? d.g.r + "." : d.g.ph, tip: (d) => [`${d.g.ph === "RS" ? d.g.r + ". tur" : d.g.ph} · ${d.home ? "iç saha" : "deplasman"}`, `${tName(d.opp)}: ${d.ms}-${d.os} (${d.win ? "G" : "M"})`, d.g.aud ? `Seyirci ${thou(d.g.aud)}` : ""], click: (d) => openGame(d.g), label: "Maç maç sayı farkı" }), 240),
+      chartEl((el) => lines(el, [{ name: "Form (5 maç ort.)", color: css("--accent"), width: 2.5, dots: true, pts: roll }], { H: 170, zero: true, xf: (v) => v + ".", yl: "Son 5 maç ortalama fark", label: "Form çizgisi" }), 170)));
+  }
+  // roster
+  const ros = D.players.filter((p) => p.teams.includes(t.code)).sort((a, b) => b.pir - a.pir);
+  if (ros.length) {
+    const totMin = d3.sum(ros, (p) => p.min * p.gp) || 1;
+    out.push(card("Kadro", "Maç başı ortalamalar. Dakika payı, takımın toplam oyuncu dakikalarındaki pay. Oyuncuya tıklayınca oyuncu kartı açılır.", table([
+      { k: "name", label: "Oyuncu", l: 1 }, { k: "age", label: "Yaş" }, { k: "gp", label: "Maç" }, { k: "gs", label: "İlk 5" }, { k: "min", label: "Dk", f: (r) => f1(r.min) },
+      { k: "share", label: "Dk payı", f: (r) => h("span", { style: "display:inline-flex;align-items:center;gap:6px" }, h("i", { style: `display:inline-block;height:8px;width:${Math.round(100 * r.min * r.gp / totMin * 2.2)}px;background:${css("--accent2")};border-radius:2px` }), pc(100 * r.min * r.gp / totMin)) },
+      { k: "pts", label: "Sayı", f: (r) => f1(r.pts) }, { k: "reb", label: "Rib", f: (r) => f1(r.reb) }, { k: "ast", label: "Ast", f: (r) => f1(r.ast) }, { k: "stl", label: "TÇ", f: (r) => f1(r.stl) }, { k: "tov", label: "TK", f: (r) => f1(r.tov) },
+      { k: "ts", label: "TS%", f: (r) => f1(r.ts) }, { k: "usg", label: "USG%", f: (r) => f1(r.usg) }, { k: "pir", label: "PIR", f: (r) => f1(r.pir) }, { k: "pir30", label: "PIR/30", f: (r) => f1(r.pir30) },
+    ], ros, { click: (r) => openPlayer(r) })));
+    out.push(card("Kim ne kadar yük taşıyor?", "Yatay: hücum kullanım oranı (USG%), dikey: gerçek şut yüzdesi. Nokta büyüklüğü dakika.",
+      chartEl((el) => scatter(el, ros.filter((p) => p.usg != null && p.ts != null && p.min >= 5), { x: (d) => d.usg, y: (d) => d.ts, r: (d) => 3 + d.min / 5, xl: "USG%", yl: "TS%", text: (d) => d.name.split(" ").slice(-1)[0], color: () => css("--accent"), tip: (d) => [d.name, `${f1(d.pts)} sayı · TS% ${f1(d.ts)} · USG% ${f1(d.usg)}`, `PIR ${f1(d.pir)} · ${f1(d.min)} dk`], click: (d) => openPlayer(d) }), 340)));
+  }
+  // remaining schedule
+  const up = D.upcoming.filter((g) => g.h === t.code || g.a === t.code).slice(0, 8);
+  if (up.length) out.push(card("Sıradaki maçlar", "Kazanma olasılıkları SRS ve iç saha avantajından.", h("div", { class: "games" }, ...up.map(gameCard))));
+  return out;
+};
+
+V.oyuncu = () => {
+  const D = S.data; const P = D.players; const Q = P.filter(D.qual); const out = [];
+  if (!P.length) return [card("Oyuncu verisi yok", "Bu sezon için oyuncu istatistiği bulunamadı.")];
+  const cats = [["PIR", "pir"], ["Sayı", "pts"], ["Ribaund", "reb"], ["Asist", "ast"], ["Top çalma", "stl"], ["Blok", "blk"], ["Hücum ribaundu", "orb"], ["Faul yaptırma", "fd"], ["TS% (≥8 sayı)", "ts", (p) => p.pts >= 8], ["3P% (≥2 deneme)", "fg3", (p) => p.a3 >= 2], ["SA% (≥2 deneme)", "ftp", (p) => p.fta >= 2], ["PIR / 30 dk", "pir30", (p) => p.min >= 15], ["Kullanım (USG%)", "usg", (p) => p.min >= 15], ["Asist oranı", "astr", (p) => p.min >= 15], ["Ribaund payı", "rebp", (p) => p.min >= 15], ["Üçlük isabet / maç", "m3"]];
+  out.push(card("İstatistik liderleri", `Maç başına. En az 12 dakika ve ${Math.max(3, Math.ceil(.4 * D.rounds))} maç oynayan oyuncular. İsme tıklayınca oyuncu kartı açılır.`, h("div", { class: "leaders" }, ...cats.map(([lab, k, f]) => h("div", { class: "lead" }, h("h3", {}, lab), h("ol", {}, ...Q.filter((p) => p[k] != null && (!f || f(p))).sort((a, b) => b[k] - a[k]).slice(0, 5).map((p, i) => h("li", { onclick: () => openPlayer(p), tabindex: 0 }, h("span", { class: "n" }, i + 1), h("span", { class: "p" }, p.name, h("small", {}, p.team)), h("span", { class: "v" }, f1(p[k]))))))))));
+  // custom scatter
+  const AX = { usg: "Kullanım USG%", ts: "TS%", pts: "Sayı", pir: "PIR", pir30: "PIR / 30 dk", pts30: "Sayı / 30 dk", reb: "Ribaund", ast: "Asist", astr: "Asist oranı", tovr: "Top kaybı oranı", rebp: "Ribaund payı", fg3: "3P%", a3: "3'lük deneme", r3: "3'lük deneme payı", ftr: "Serbest atış oranı", min: "Dakika", age: "Yaş", stl: "Top çalma", blk: "Blok", efg: "eFG%", fd: "Faul yaptırma" };
+  const axSel = (val, set) => { const s = h("select", { "aria-label": "Eksen" }); Object.entries(AX).forEach(([k, v]) => s.append(new Option(v, k))); s.value = val; s.onchange = () => { set(s.value); render(); }; return s; };
+  const minIn = h("input", { type: "number", min: 0, max: 35, value: S.scMin, style: "width:64px", "aria-label": "En az dakika" }); minIn.onchange = () => { S.scMin = +minIn.value || 0; render(); };
+  const scData = P.filter((p) => p.min >= S.scMin && p.gp >= 3 && p[S.axX] != null && p[S.axY] != null && (!S.scTeam || p.teams.includes(S.scTeam)));
+  const tr3 = new Set(["ULK", "IST", "BES"]);
+  out.push(card("Kendi dağılım grafiğini kur", "İki ekseni ve filtreyi seçerek oyuncuları istediğin iki ölçüte göre karşılaştır. Turuncu noktalar Türk takımlarından. Nokta büyüklüğü dakika.",
+    h("div", { class: "row" }, h("span", { class: "lbl" }, "Yatay"), axSel(S.axX, (v) => (S.axX = v)), h("span", { class: "lbl" }, "Dikey"), axSel(S.axY, (v) => (S.axY = v)), h("span", { class: "lbl" }, "Takım"), teamSelect(S.scTeam, (v) => { S.scTeam = v; render(); }, true), h("span", { class: "lbl" }, "En az dk"), minIn),
+    chartEl((el) => { const sorted = scData.slice().sort((a, b) => (b[S.axX] - d3.mean(scData, (p) => p[S.axX])) / (d3.deviation(scData, (p) => p[S.axX]) || 1) + (b[S.axY] - d3.mean(scData, (p) => p[S.axY])) / (d3.deviation(scData, (p) => p[S.axY]) || 1) - ((a[S.axX] - d3.mean(scData, (p) => p[S.axX])) / (d3.deviation(scData, (p) => p[S.axX]) || 1) + (a[S.axY] - d3.mean(scData, (p) => p[S.axY])) / (d3.deviation(scData, (p) => p[S.axY]) || 1))); const lab = new Set(sorted.slice(0, el.clientWidth < 500 ? 5 : 10).map((p) => p.id));
+      scatter(el, scData, { x: (d) => d[S.axX], y: (d) => d[S.axY], r: (d) => 2 + d.min / 6, op: .7, xl: AX[S.axX], yl: AX[S.axY], text: (d) => lab.has(d.id) || S.scTeam ? d.name.split(" ").slice(-1)[0] : null, color: (d) => d.teams.some((c) => tr3.has(c)) ? css("--accent") : css("--accent2"), tip: (d) => [`${d.name} · ${d.team}`, `${AX[S.axX]}: ${f1(d[S.axX])} · ${AX[S.axY]}: ${f1(d[S.axY])}`, `${f1(d.pts)} sayı · ${f1(d.reb)} rib · ${f1(d.ast)} ast · PIR ${f1(d.pir)}`], click: (d) => openPlayer(d), label: "Oyuncu dağılım grafiği" }); }, 400)));
+  // table
+  const modeBtns = [["pg", "Maç başı"], ["p30", "30 dakikada"], ["tot", "Toplam"]].map(([k, l]) => h("button", { class: "chip" + (S.pMode === k ? " on" : ""), onclick: () => { S.pMode = k; render(); } }, l));
+  const q = h("input", { type: "search", placeholder: "Oyuncu ara", value: S.pQ, "aria-label": "Oyuncu ara" }); q.oninput = () => { S.pQ = q.value; drawTable(); };
+  const gpIn = h("input", { type: "number", min: 1, max: 40, value: S.pMinGp, style: "width:60px", "aria-label": "En az maç" }); gpIn.onchange = () => { S.pMinGp = +gpIn.value || 1; drawTable(); };
+  const holder = h("div");
+  const val = (p, k) => { const counting = ["pts", "reb", "orb", "ast", "stl", "blk", "tov", "pir", "m3", "a3", "fd"]; if (!counting.includes(k)) return p[k]; if (S.pMode === "p30") return p.min ? p[k] * 30 / p.min : null; if (S.pMode === "tot") return p[k] * p.gp; return p[k]; };
+  const cols = [["name", "Oyuncu", 1], ["team", "Takım", 1], ["age", "Yaş"], ["gp", "Maç"], ["min", "Dk"], ["pts", "Sayı"], ["reb", "Rib"], ["orb", "H.Rib"], ["ast", "Ast"], ["stl", "TÇ"], ["blk", "Blok"], ["tov", "TK"], ["m3", "3PM"], ["fg2", "2P%"], ["fg3", "3P%"], ["ftp", "SA%"], ["efg", "eFG%"], ["ts", "TS%"], ["usg", "USG%"], ["astr", "AST%"], ["tovr", "TOV%"], ["rebp", "REB%"], ["fd", "F.Yap"], ["pir", "PIR"], ["pir30", "PIR/30"]];
+  function drawTable() {
+    const qq = S.pQ.trim().toLocaleLowerCase("tr"); const { k, d } = S.sortP;
+    const rows = P.filter((p) => p.gp >= S.pMinGp && (!S.pTeam || p.teams.includes(S.pTeam)) && (!qq || p.name.toLocaleLowerCase("tr").includes(qq))).sort((a, b) => { const va = k === "name" || k === "team" ? a[k] : val(a, k), vb = k === "name" || k === "team" ? b[k] : val(b, k); if (va == null) return 1; if (vb == null) return -1; return typeof va === "string" ? d * va.localeCompare(vb, "tr") : d * (va - vb); });
+    holder.replaceChildren(h("p", { class: "note" }, `${rows.length} oyuncu${rows.length > 150 ? ", ilk 150 gösteriliyor" : ""}.`), table(cols.map(([kk, l, left]) => ({ k: kk, label: l, l: left, f: (r) => kk === "name" || kk === "team" ? r[kk] : (Number.isInteger(r[kk]) && ["age", "gp"].includes(kk) ? r[kk] : f1(val(r, kk))) })), rows.slice(0, 150), { sortK: k, sortD: d, maxH: 640, onSort: (kk) => { if (S.sortP.k === kk) S.sortP.d *= -1; else S.sortP = { k: kk, d: kk === "name" || kk === "team" ? 1 : -1 }; drawTable(); }, click: (r) => openPlayer(r) }));
+  }
+  drawTable();
+  out.push(card("Tüm oyuncular", "Başlığa tıklayarak sırala. Oranlar (%, USG, AST%) mod seçiminden etkilenmez.", h("div", { class: "row" }, ...modeBtns, q, teamSelect(S.pTeam, (v) => { S.pTeam = v; drawTable(); }, true), h("span", { class: "lbl" }, "En az maç"), gpIn), holder));
+  // age curve
+  const ages = d3.rollups(Q.filter((p) => p.age), (v) => ({ n: v.length, pir: d3.mean(v, (p) => p.pir30), min: d3.mean(v, (p) => p.min) }), (p) => Math.min(38, Math.max(19, p.age))).sort((a, b) => a[0] - b[0]);
+  out.push(card("Yaşa göre verim", "Her yaştaki oyuncuların 30 dakikaya düşen ortalama PIR'ı (yeterli süre alanlar). Çubuk sayısı az olan yaşlar oynaktır.",
+    chartEl((el) => bars(el, ages, { H: 220, pos: 1, v: (d) => d[1].pir, fill: () => css("--accent3"), lab: (d) => d[0] === 38 ? "38+" : d[0] === 19 ? "≤19" : d[0], vals: (d) => f1(d[1].pir), tip: (d) => [`${d[0]} yaş`, `${d[1].n} oyuncu`, `30 dk'da PIR ${f1(d[1].pir)} · ort. ${f1(d[1].min)} dk`], label: "Yaşa göre PIR" }), 220)));
+  return out;
+};
+
+async function openPlayer(p) {
+  const D = S.data; const dlg = $("#dlg"), body = $("#dlgBody");
+  const pool = D.players.filter(D.qual);
+  const defs = [["Sayı", "pts"], ["Ribaund", "reb"], ["Asist", "ast"], ["Top çalma", "stl"], ["Blok", "blk"], ["Top kaybı", "tov", 1], ["PIR", "pir"], ["PIR / 30 dk", "pir30"], ["TS%", "ts"], ["eFG%", "efg"], ["3P%", "fg3"], ["SA%", "ftp"], ["Kullanım USG%", "usg"], ["Asist oranı", "astr"], ["Top kaybı oranı", "tovr", 1], ["Ribaund payı", "rebp"], ["Faul yaptırma", "fd"]];
+  const logHolder = h("div", {}, h("div", { class: "skel" }));
+  body.replaceChildren(
+    h("div", { class: "dlg-h" }, h("div", {}, h("div", { class: "lbl" }, `${p.team} · ${p.age ?? "–"} yaş · ${seasonLabel(D.y)}`), h("div", { class: "score" }, p.name)), h("button", { class: "btn", onclick: () => dlg.close(), "aria-label": "Kapat" }, "Kapat")),
+    h("div", { class: "kpis" }, kpi("Sayı", f1(p.pts), `${p.gp} maç · ${f1(p.min)} dk`), kpi("Ribaund", f1(p.reb), `${f1(p.orb)} hücum`), kpi("Asist", f1(p.ast), `${f1(p.tov)} top kaybı`), kpi("PIR", f1(p.pir), `30 dk'da ${f1(p.pir30)}`), kpi("TS%", f1(p.ts), `USG% ${f1(p.usg)}`), kpi("Şut", `${f1(p.fg2)} / ${f1(p.fg3)} / ${f1(p.ftp)}`, "2P% / 3P% / SA%")),
+    h("div", { class: "grid" }, card("Lig yüzdeliği", D.qual(p) ? "Yeterli süre alan oyuncular arasında." : "Bu oyuncu yüzdelik havuzu için az süre aldı; yine de havuzla karşılaştırılıyor.", pctBars(defs, (x, k) => x[k], pool.concat(D.qual(p) ? [] : [p]), p)), card("Maç maç", "Takımının bu sezonki maç kutu skorlarından.", logHolder)));
+  if (!dlg.open) dlg.showModal();
+  try {
+    const games = D.played.filter((g) => p.teams.includes(g.h) || p.teams.includes(g.a)).sort((a, b) => (a.d > b.d ? 1 : -1));
+    const boxes = await pool(games, 6, (g) => boxScore(D.y, g.gc));
+    const rows = [];
+    games.forEach((g, i) => { const b = boxes[i]; if (!b) return; for (const side of ["local", "road"]) { const pl = b[side].players.find((x) => x.code === p.code); if (pl) rows.push({ g, side, home: side === "local", ...pl }); } });
+    if (!rows.length) { logHolder.replaceChildren(h("p", { class: "note" }, "Kutu skorlarında bu oyuncu bulunamadı.")); return; }
+    const pts = rows.map((r, i) => ({ x: i + 1, y: r.pts })), pir = rows.map((r, i) => ({ x: i + 1, y: r.pir }));
+    logHolder.replaceChildren(
+      chartEl((el) => lines(el, [{ name: "Sayı", color: css("--accent"), width: 2.4, dots: true, pts }, { name: "PIR", color: css("--accent2"), width: 2, dots: true, pts: pir }], { H: 220, xf: (v) => v + ".", tipLines: (xv) => { const r = rows[xv - 1]; return r ? [`${xv}. maç · ${r.home ? "vs" : "@"} ${tName(r.home ? r.g.a : r.g.h)}`, `${r.pts} sayı · ${r.reb} rib · ${r.ast} ast · PIR ${r.pir}`, `${Math.round(r.sec / 60)} dk · +/- ${r.pm}`] : null; }, label: "Maç maç sayı ve PIR" }), 220),
+      h("div", { class: "legend" }, h("span", {}, h("i", { class: "sw", style: `background:${css("--accent")}` }), "Sayı"), h("span", {}, h("i", { class: "sw", style: `background:${css("--accent2")}` }), "PIR")),
+      table([{ k: "r", label: "Tur", f: (r) => r.g.ph === "RS" ? r.g.r : r.g.ph }, { k: "opp", label: "Rakip", l: 1, f: (r) => (r.home ? "vs " : "@ ") + tName(r.home ? r.g.a : r.g.h) }, { k: "res", label: "Sonuç", f: (r) => { const my = r.home ? r.g.hs : r.g.as, th = r.home ? r.g.as : r.g.hs; return `${my > th ? "G" : "M"} ${my}-${th}`; } }, { k: "min", label: "Dk", f: (r) => Math.round(r.sec / 60) }, { k: "pts", label: "Sayı" }, { k: "fg", label: "2P", f: (r) => `${r.m2}/${r.a2}` }, { k: "fg3", label: "3P", f: (r) => `${r.m3}/${r.a3}` }, { k: "ft", label: "SA", f: (r) => `${r.ftm}/${r.fta}` }, { k: "reb", label: "Rib" }, { k: "ast", label: "Ast" }, { k: "stl", label: "TÇ" }, { k: "tov", label: "TK" }, { k: "pm", label: "+/-" }, { k: "pir", label: "PIR" }], rows.slice().reverse(), { maxH: 320, click: (r) => openGame(r.g) }));
+  } catch (e) { logHolder.replaceChildren(h("p", { class: "note err" }, "Maç verileri alınamadı: " + e.message)); }
+}
+
+const slimBox = (j) => { const side = (s) => ({ team: s.team && s.team.code, coach: s.coach && nm(s.coach.name), players: (s.players || []).map((p) => { const t = p.stats; return { code: p.player.person.code, name: nm(p.player.person.name), no: p.player.dorsal, pos: p.player.positionName, sec: t.timePlayed || 0, pts: t.points, m2: t.fieldGoalsMade2, a2: t.fieldGoalsAttempted2, m3: t.fieldGoalsMade3, a3: t.fieldGoalsAttempted3, ftm: t.freeThrowsMade, fta: t.freeThrowsAttempted, orb: t.offensiveRebounds, drb: t.defensiveRebounds, reb: t.totalRebounds, ast: t.assistances, stl: t.steals, tov: t.turnovers, blk: t.blocksFavour, pf: t.foulsCommited, fd: t.foulsReceived, pm: t.plusMinus, pir: t.valuation, st: t.startFive }; }), tot: s.total && (() => { const t = s.total; return { pts: t.points, m2: t.fieldGoalsMade2, a2: t.fieldGoalsAttempted2, m3: t.fieldGoalsMade3, a3: t.fieldGoalsAttempted3, ftm: t.freeThrowsMade, fta: t.freeThrowsAttempted, orb: t.offensiveRebounds, drb: t.defensiveRebounds, reb: t.totalRebounds, ast: t.assistances, stl: t.steals, tov: t.turnovers, blk: t.blocksFavour, pf: t.foulsCommited, pir: t.valuation }; })() }); return { local: side(j.local), road: side(j.road) }; };
+const boxScore = (y, gc) => get(`/v3/competitions/E/seasons/E${y}/games/${gc}/stats`, { ttl: y === CUR ? 86400 * 3 : 86400 * 60, slim: slimBox });
+
+async function openGame(g) {
+  const D = S.data; const dlg = $("#dlg"), body = $("#dlgBody");
+  const head = h("div", { class: "dlg-h" }, h("div", {}, h("div", { class: "lbl" }, `${g.ph === "RS" ? g.r + ". tur" : g.ph} · ${new Date(g.d).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}${g.v ? " · " + g.v : ""}${g.aud ? " · " + thou(g.aud) + " seyirci" : ""}`),
+    h("div", { class: "score" }, h("span", {}, g.hn), h("span", { style: `color:${g.hs > g.as ? css("--accent") : "inherit"}` }, g.hs ?? "–"), h("span", { class: "lbl" }, "–"), h("span", { style: `color:${g.as > g.hs ? css("--accent") : "inherit"}` }, g.as ?? "–"), h("span", {}, g.an))), h("button", { class: "btn", onclick: () => dlg.close() }, "Kapat"));
+  const holder = h("div", {}, h("div", { class: "skel" }));
+  body.replaceChildren(head, holder); if (!dlg.open) dlg.showModal();
+  if (!g.pl) { const { m, p } = winP(D, g.h, g.a); holder.replaceChildren(card("Maç önü tahmin", "SRS ve iç saha avantajına göre.", h("div", { class: "kpis" }, kpi(g.hn + " kazanır", pc(100 * p), ""), kpi(g.an + " kazanır", pc(100 * (1 - p)), ""), kpi("Beklenen fark", sg(m), "ev sahibi açısından"))), compareTeamsBlock(g.h, g.a)); return; }
+  try {
+    const b = await boxScore(D.y, g.gc);
+    const ff = (s, o) => { const t = s.tot, u = o.tot; const fga = t.a2 + t.a3; const ps = fga + 0.44 * t.fta - t.orb + t.tov; return { poss: ps, ortg: 100 * t.pts / ps, efg: 100 * (t.m2 + 1.5 * t.m3) / fga, tov: 100 * t.tov / ps, orb: 100 * t.orb / (t.orb + u.drb), ftr: 100 * t.fta / fga, fg3: t.a3 ? 100 * t.m3 / t.a3 : null, ast: t.ast }; };
+    const A = ff(b.local, b.road), B = ff(b.road, b.local);
+    const rows = [["Hücum sayısı", "poss"], ["100 hücumda sayı", "ortg"], ["eFG%", "efg"], ["Top kaybı %", "tov", 1], ["Hücum rib. %", "orb"], ["Serbest atış oranı", "ftr"], ["3P%", "fg3"], ["Asist", "ast"]];
+    const mirror = h("div", { class: "mirror" }, h("b", { style: "text-align:right" }, g.hn), h("span", {}), h("b", {}, g.an), ...rows.flatMap(([l, k, asc]) => { const a = A[k], c = B[k]; const mx = Math.max(a, c) || 1; const better = asc ? a < c : a > c; return [h("div", { class: "lb" }, h("span", { class: "lv", style: "margin-right:6px" }, f1(a)), h("i", { style: `width:${60 * a / mx}%;background:${better ? css("--accent") : css("--muted")}` })), h("div", { class: "m" }, l), h("div", { class: "rb" }, h("i", { style: `width:${60 * c / mx}%;background:${!better ? css("--accent2") : css("--muted")}` }), h("span", { class: "rv", style: "margin-left:6px" }, f1(c)))]; }));
+    const qs = g.hq ? g.hq.map((v, i) => ({ i, h: v, a: g.aq[i] })) : [];
+    let ch = 0, ca = 0; const run = [{ x: 0, y: 0 }, ...qs.map((q) => { ch += q.h; ca += q.a; return { x: q.i + 1, y: ch - ca }; })];
+    const pcols = [{ k: "no", label: "#" }, { k: "name", label: "Oyuncu", l: 1, f: (r) => (r.st ? "★ " : "") + r.name }, { k: "sec", label: "Dk", f: (r) => r.sec ? `${Math.floor(r.sec / 60)}:${String(r.sec % 60).padStart(2, "0")}` : "–" }, { k: "pts", label: "Sayı" }, { k: "m2", label: "2P", f: (r) => `${r.m2}/${r.a2}` }, { k: "m3", label: "3P", f: (r) => `${r.m3}/${r.a3}` }, { k: "ftm", label: "SA", f: (r) => `${r.ftm}/${r.fta}` }, { k: "orb", label: "H.R" }, { k: "drb", label: "S.R" }, { k: "reb", label: "Rib" }, { k: "ast", label: "Ast" }, { k: "stl", label: "TÇ" }, { k: "tov", label: "TK" }, { k: "blk", label: "Blk" }, { k: "pf", label: "Faul" }, { k: "pm", label: "+/-" }, { k: "pir", label: "PIR" }];
+    const teamTbl = (s, name) => card(name + (s.coach ? ` · ${s.coach}` : ""), null, table(pcols, s.players.filter((p) => p.sec > 0 || p.pts).sort((a, b) => b.sec - a.sec), { click: (r) => { const pl = D.players.find((x) => x.code === r.code); if (pl) openPlayer(pl); } }));
+    const top = [...b.local.players.map((p) => ({ ...p, t: g.hn })), ...b.road.players.map((p) => ({ ...p, t: g.an }))].sort((a, c) => c.pir - a.pir).slice(0, 3);
+    holder.replaceChildren(h("div", { style: "display:flex;flex-direction:column;gap:14px" },
+      h("div", { class: "kpis" }, ...top.map((p, i) => kpi(i === 0 ? "Maçın oyuncusu (PIR)" : `${i + 1}. en yüksek PIR`, String(p.pir), `${p.name} · ${p.t} · ${p.pts} sayı`))),
+      h("div", { class: "grid" }, card("Dört faktör ve verim", null, mirror), card("Çeyrekler", `Çizgi: çeyrek sonlarında ${g.hn} açısından skor farkı.`, chartEl((el) => bars(el, qs, { H: 160, v: (d) => d.h - d.a, lab: (d) => `${d.i + 1}. Ç (${d.h}-${d.a})`, vals: (d) => sg(d.h - d.a), minExt: 3, label: "Çeyrek farkları" }), 160), chartEl((el) => lines(el, [{ name: "Fark", color: css("--accent"), width: 2.5, dots: true, pts: run }], { H: 150, zero: true, xf: (v) => (v ? v + ". Ç" : "Başlangıç"), xticks: 5, label: "Skor farkı seyri" }), 150))),
+      teamTbl(b.local, g.hn), teamTbl(b.road, g.an)));
+  } catch (e) { holder.replaceChildren(h("p", { class: "err" }, "Kutu skoru alınamadı: " + e.message)); }
+}
+
+function gameCard(g) {
+  const D = S.data; const done = g.pl && g.hs != null;
+  const wH = done && g.hs > g.as, wA = done && g.as > g.hs;
+  const b = h("button", { class: "game", onclick: () => openGame(g) },
+    h("span", { class: "tm " + (wH ? "w" : done ? "lo" : "") }, h("span", { class: "code" }, g.h), g.hn), h("span", { class: "sc " + (wH ? "w" : done ? "lo" : "") }, done ? g.hs : ""),
+    h("span", { class: "tm " + (wA ? "w" : done ? "lo" : "") }, h("span", { class: "code" }, g.a), g.an), h("span", { class: "sc " + (wA ? "w" : done ? "lo" : "") }, done ? g.as : ""),
+    h("span", { class: "meta" }, h("span", {}, new Date(g.d).toLocaleString("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })), h("span", {}, done ? (g.ot ? `${g.ot} uzatma` : g.hq ? g.hq.map((v, i) => `${v}-${g.aq[i]}`).join(" · ") : "") : g.ph !== "RS" ? g.ph : "")));
+  if (!done) { const { p } = winP(D, g.h, g.a); b.append(h("div", { class: "prob" }, h("span", { style: `width:${100 * p}%;background:${css("--accent")}` }, p > .2 ? pc(100 * p) : ""), h("span", { style: `width:${100 * (1 - p)}%;background:${css("--accent2")};justify-content:flex-end` }, p < .8 ? pc(100 * (1 - p)) : ""))); }
+  return b;
+}
+
+V.maclar = () => {
+  const D = S.data; const out = [];
+  const keys = d3.groups(D.games, (g) => g.ph + "|" + (g.ph === "RS" || g.ph === "TS" ? g.r : g.ph)).map(([k, v]) => ({ k, ph: v[0].ph, r: v[0].r, d: d3.min(v, (x) => x.d), n: v.length, done: v.every((x) => x.pl) })).sort((a, b) => (a.d > b.d ? 1 : -1));
+  if (!S.round || !keys.find((x) => x.k === S.round)) { const nxt = keys.find((x) => !x.done); const last = [...keys].reverse().find((x) => x.done); S.round = (last || nxt || keys[0]).k; }
+  const PH = { RS: "Normal sezon", TS: "Top 16", PI: "Play-in", PO: "Play-off", FF: "Final Four" };
+  const sel = h("select", { "aria-label": "Tur" }); keys.forEach((k) => sel.append(new Option(`${k.ph === "RS" || k.ph === "TS" ? `${k.r}. tur` : ""} ${k.ph === "RS" ? "" : PH[k.ph] || k.ph}`.trim() + (k.done ? "" : " (oynanmadı)"), k.k))); sel.value = S.round; sel.onchange = () => { S.round = sel.value; render(); };
+  const idx = keys.findIndex((x) => x.k === S.round);
+  const nav = (dlt) => { const k = keys[idx + dlt]; if (k) { S.round = k.k; render(); } };
+  const list = D.games.filter((g) => g.ph + "|" + (g.ph === "RS" || g.ph === "TS" ? g.r : g.ph) === S.round).sort((a, b) => (a.d > b.d ? 1 : -1));
+  out.push(card("Maçlar ve sonuçlar", "Bir maça tıklayınca kutu skoru, dört faktör ve çeyrek analizi açılır. Oynanmamış maçlarda kazanma olasılığı gösterilir.",
+    h("div", { class: "row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "‹ Önceki"), sel, h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= keys.length - 1 }, "Sonraki ›")),
+    h("div", { class: "games" }, ...list.map(gameCard))));
+  const P = D.played;
+  if (P.length) {
+    const big = P.slice().sort((a, b) => Math.abs(b.hs - b.as) - Math.abs(a.hs - a.as)).slice(0, 5);
+    const high = P.slice().sort((a, b) => b.hs + b.as - (a.hs + a.as)).slice(0, 5);
+    const crowd = P.filter((g) => g.aud).slice().sort((a, b) => b.aud - a.aud).slice(0, 5);
+    const lst = (arr, f) => h("ol", { style: "margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px" }, ...arr.map((g) => h("li", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); openGame(g); } }, `${g.hn} ${g.hs}-${g.as} ${g.an}`), " ", h("span", { class: "lbl" }, f(g)))));
+    out.push(h("div", { class: "grid3" }, card("En farklı sonuçlar", null, lst(big, (g) => `(${Math.abs(g.hs - g.as)} fark)`)), card("En çok sayı", null, lst(high, (g) => `(${g.hs + g.as} toplam)`)), card("En kalabalık salonlar", null, lst(crowd, (g) => `(${thou(g.aud)})`))));
+    const venues = d3.rollups(P.filter((g) => g.aud), (v) => ({ avg: d3.mean(v, (g) => g.aud), n: v.length, hw: v.filter((g) => g.hs > g.as).length }), (g) => g.h).map(([c, v]) => ({ c, ...v })).sort((a, b) => b.avg - a.avg);
+    out.push(card("Seyirci ortalaması ve iç saha başarısı", "Takımın iç saha maçlarındaki ortalama seyirci. Çubuk üzerindeki etiket iç saha galibiyet oranı.", chartEl((el) => bars(el, venues, { H: 240, pos: 1, v: (d) => d.avg, fill: () => css("--accent2"), lab: (d) => d.c, vals: (d) => pc(100 * d.hw / d.n), tip: (d) => [tName(d.c), `Ort. ${thou(Math.round(d.avg))} seyirci`, `İç saha ${d.hw}-${d.n - d.hw}`], label: "Seyirci ortalaması" }), 240)));
+  }
+  return out;
+};
+
+function compareTeamsBlock(a, b) {
+  const D = S.data; const A = D.T.get(a), B = D.T.get(b); if (!A || !B) return h("p", {}, "");
+  const rows = [["SRS", "srs"], ["Net reyting", "net"], ["Hücum reytingi", "ortg"], ["Savunma reytingi", "drtg", 1], ["Tempo", "pace", null], ["Sayı / maç", "ppg"], ["Yenen / maç", "oppg", 1], ["eFG%", "efg"], ["TS%", "ts"], ["3P%", "fg3"], ["3'lük payı", "r3", null], ["Top kaybı %", "tov", 1], ["Hücum rib. %", "orb"], ["Savunma rib. %", "drb"], ["Serbest atış oranı", "ftr"], ["Asist oranı", "astr"], ["Rakip eFG%", "oefg", 1], ["Rakibe top kaybı %", "otov"], ["Top çalma", "spg"], ["Blok", "bpg"], ["PIR", "pir"]];
+  const mirror = h("div", { class: "mirror" }, h("b", { style: "text-align:right" }, A.name), h("span", {}), h("b", {}, B.name), ...rows.flatMap(([l, k, asc]) => { const x = A[k], y = B[k]; if (x == null || y == null) return []; const lo = Math.min(x, y, 0), mx = Math.max(Math.abs(x), Math.abs(y)) || 1; const better = asc === null ? null : asc ? x < y : x > y; return [h("div", { class: "lb" }, h("span", { class: "lv", style: "margin-right:6px" }, f1(x)), h("i", { style: `width:${Math.max(2, 60 * Math.abs(x) / mx)}%;background:${better === true ? css("--accent") : css("--muted")}` })), h("div", { class: "m" }, l), h("div", { class: "rb" }, h("i", { style: `width:${Math.max(2, 60 * Math.abs(y) / mx)}%;background:${better === false ? css("--accent2") : css("--muted")}` }), h("span", { class: "rv", style: "margin-left:6px" }, f1(y)))]; }));
+  const h2h = D.played.filter((g) => (g.h === a && g.a === b) || (g.h === b && g.a === a));
+  const { m, p } = winP(D, a, b);
+  return h("div", { style: "display:flex;flex-direction:column;gap:14px" },
+    h("div", { class: "kpis" }, kpi(`${A.name} evinde kazanır`, pc(100 * p), `beklenen fark ${sg(m)}`), kpi(`${B.name} evinde kazanır`, pc(100 * winP(D, b, a).p), `beklenen fark ${sg(winP(D, b, a).m)}`), kpi("Nötr sahada", pc(100 * Phi(((D.srs.get(a) || 0) - (D.srs.get(b) || 0)) / SD)), `${A.name} için`)),
+    card("Yan yana", "Daha iyi olan taraf renkli. Tempo ve 3'lük payı tercih olduğu için renklendirilmez.", mirror),
+    h2h.length ? card("Bu sezon aralarındaki maçlar", null, h("div", { class: "games" }, ...h2h.map(gameCard))) : null);
+}
+
+V.karsilastir = () => {
+  const D = S.data; const out = [];
+  const modes = h("div", { class: "row" }, ...[["team", "Takımlar"], ["player", "Oyuncular"]].map(([k, l]) => h("button", { class: "chip" + (S.cmpMode === k ? " on" : ""), onclick: () => { S.cmpMode = k; render(); } }, l)));
+  out.push(modes);
+  if (S.cmpMode === "team") {
+    const T = D.teams.filter((t) => t.gp);
+    if (!S.team || !D.T.has(S.team)) S.team = D.T.has("ULK") ? "ULK" : T[0].code;
+    if (!S.team2 || !D.T.has(S.team2) || S.team2 === S.team) S.team2 = D.T.has("IST") && S.team !== "IST" ? "IST" : T.find((t) => t.code !== S.team).code;
+    out.push(card("Takım karşılaştırma", "İki takımı tüm gelişmiş göstergelerde yan yana koy, olası bir maçın olasılığını gör.", h("div", { class: "row" }, teamSelect(S.team, (v) => { S.team = v; render(); }), h("span", { class: "lbl" }, "vs"), teamSelect(S.team2, (v) => { S.team2 = v; render(); })), compareTeamsBlock(S.team, S.team2)));
+  } else {
+    const P = D.players.filter((p) => p.gp >= 2).sort((a, b) => a.name.localeCompare(b.name, "tr"));
+    const def = (c) => D.players.filter((p) => p.teams.includes(c)).sort((a, b) => b.pir - a.pir)[0];
+    if (!S.p1 || !P.find((p) => p.id === S.p1)) S.p1 = (def("ULK") || P[0]).id;
+    if (!S.p2 || !P.find((p) => p.id === S.p2)) S.p2 = (def("IST") || P[1]).id;
+    const sel = (val, set) => { const s = h("select", { "aria-label": "Oyuncu" }); P.forEach((p) => s.append(new Option(`${p.name} (${p.team})`, p.id))); s.value = val; s.onchange = () => { set(s.value); render(); }; return s; };
+    const a = P.find((p) => p.id === S.p1), b = P.find((p) => p.id === S.p2);
+    const rows = [["Dakika", "min", null], ["Sayı", "pts"], ["Ribaund", "reb"], ["Asist", "ast"], ["Top çalma", "stl"], ["Blok", "blk"], ["Top kaybı", "tov", 1], ["PIR", "pir"], ["PIR / 30 dk", "pir30"], ["Sayı / 30 dk", "pts30"], ["TS%", "ts"], ["eFG%", "efg"], ["2P%", "fg2"], ["3P%", "fg3"], ["SA%", "ftp"], ["USG%", "usg", null], ["Asist oranı", "astr"], ["Top kaybı oranı", "tovr", 1], ["Ribaund payı", "rebp"], ["Faul yaptırma", "fd"]];
+    const mirror = h("div", { class: "mirror" }, h("b", { style: "text-align:right" }, a.name), h("span", {}), h("b", {}, b.name), ...rows.flatMap(([l, k, asc]) => { const x = a[k], y = b[k]; if (x == null || y == null) return []; const mx = Math.max(x, y) || 1; const better = asc === null ? null : asc ? x < y : x > y; return [h("div", { class: "lb" }, h("span", { class: "lv", style: "margin-right:6px" }, f1(x)), h("i", { style: `width:${Math.max(2, 60 * x / mx)}%;background:${better === true ? css("--accent") : css("--muted")}` })), h("div", { class: "m" }, l), h("div", { class: "rb" }, h("i", { style: `width:${Math.max(2, 60 * y / mx)}%;background:${better === false ? css("--accent2") : css("--muted")}` }), h("span", { class: "rv", style: "margin-left:6px" }, f1(y)))]; }));
+    out.push(card("Oyuncu karşılaştırma", "Maç başı ortalamalar ve oranlar. Daha iyi olan taraf renkli.", h("div", { class: "row" }, sel(S.p1, (v) => (S.p1 = v)), h("span", { class: "lbl" }, "vs"), sel(S.p2, (v) => (S.p2 = v))), mirror,
+      h("div", { class: "row" }, h("button", { class: "btn", onclick: () => openPlayer(a) }, a.name + " kartı"), h("button", { class: "btn", onclick: () => openPlayer(b) }, b.name + " kartı"))));
+  }
+  return out;
+};
+
+function simulate2(D, N = 5000) {
+  const rsAll = D.games.filter((g) => g.ph === "RS");
+  const rem = rsAll.filter((g) => !g.pl);
+  const teams = [...new Set(rsAll.flatMap((g) => [g.h, g.a]))];
+  const base = new Map(teams.map((c) => [c, 0]));
+  rsAll.filter((g) => g.pl && g.hs != null).forEach((g) => { const wn = g.hs > g.as ? g.h : g.a; base.set(wn, base.get(wn) + 1); });
+  const probs = rem.map((g) => winP(D, g.h, g.a).p);
+  const idx = new Map(teams.map((c, i) => [c, i]));
+  const n = teams.length;
+  const tot = new Float64Array(n), r1 = new Float64Array(n), r4 = new Float64Array(n), r6 = new Float64Array(n), r10 = new Float64Array(n);
+  const rankHist = teams.map(() => new Float64Array(n));
+  const srs = teams.map((c) => D.srs.get(c) || 0);
+  const w = new Float64Array(n), order = teams.map((_, i) => i), key = new Float64Array(n);
+  const H = rem.map((g) => idx.get(g.h)), A = rem.map((g) => idx.get(g.a));
+  for (let s = 0; s < N; s++) {
+    for (let i = 0; i < n; i++) w[i] = base.get(teams[i]);
+    for (let i = 0; i < rem.length; i++) { if (Math.random() < probs[i]) w[H[i]]++; else w[A[i]]++; }
+    for (let i = 0; i < n; i++) key[i] = w[i] + 0.0001 * srs[i] + Math.random() * 0.5;
+    order.sort((a, b) => key[b] - key[a]);
+    for (let r = 0; r < n; r++) { const t = order[r]; rankHist[t][r]++; if (r === 0) r1[t]++; if (r < 4) r4[t]++; if (r < 6) r6[t]++; if (r < 10) r10[t]++; }
+    for (let i = 0; i < n; i++) tot[i] += w[i];
+  }
+  return { rem, games: rsAll.length / (n / 2), rows: teams.map((c, i) => ({ code: c, cur: base.get(c), exp: tot[i] / N, p1: r1[i] / N, p4: r4[i] / N, p6: r6[i] / N, p10: r10[i] / N, hist: Array.from(rankHist[i], (v) => v / N) })).sort((a, b) => b.exp - a.exp) };
+}
+
+V.tahmin = () => {
+  const D = S.data; const out = [];
+  const rsGroups = [...new Set(D.games.filter((g) => g.ph === "RS").map((g) => g.grp))];
+  const up = D.upcoming.slice(0, 30);
+  if (up.length) {
+    const rounds = [...new Set(up.map((g) => g.ph + "|" + g.r))].slice(0, 3);
+    rounds.forEach((rk) => { const gs = up.filter((g) => g.ph + "|" + g.r === rk); out.push(card(`${gs[0].ph === "RS" ? gs[0].r + ". tur" : gs[0].ph} tahminleri`, "Kazanma olasılığı: SRS farkı + iç saha avantajı, 11,5 sayı standart sapma. Maça tıklayınca iki takımın karşılaştırması açılır.", h("div", { class: "games" }, ...gs.map(gameCard)))); });
+  } else out.push(card("Oynanacak maç yok", "Bu sezonun tüm maçları oynandı. Önceki sezonlar için tahmin modelinin isabetine aşağıdan bakabilirsin."));
+  // simulation
+  if (rsGroups.length === 1 && D.games.some((g) => g.ph === "RS" && !g.pl) && D.played.length) {
+    const sim = simulate2(D, 5000);
+    const n = sim.rows.length;
+    const pcell = (v) => h("span", { style: `display:inline-block;min-width:52px;padding:2px 6px;border-radius:4px;background:color-mix(in srgb, ${css("--good")} ${Math.round(v * 55)}%, transparent)` }, v >= .995 ? ">99%" : v < .005 ? "<1%" : pc(100 * v));
+    out.push(card("Normal sezon simülasyonu", `Kalan ${sim.rem.length} normal sezon maçı 5.000 kez oynatıldı. Tablo, her takımın beklenen galibiyetini ve sıralama hedeflerine ulaşma olasılığını gösterir. Sağdaki şerit, takımın bitirebileceği sıraların olasılık dağılımı (solda 1., sağda ${n}.).`,
+      table([{ k: "code", label: "Takım", l: 1, f: (r) => codeTag(r.code) }, { k: "cur", label: "Şu an G" }, { k: "exp", label: "Bekl. G", f: (r) => f1(r.exp) }, { k: "srs", label: "SRS", f: (r) => sg(D.srs.get(r.code)) }, { k: "p1", label: "Lider", f: (r) => pcell(r.p1) }, { k: "p4", label: "İlk 4", f: (r) => pcell(r.p4) }, { k: "p6", label: "Play-off (1-6)", f: (r) => pcell(r.p6) }, { k: "p10", label: "Play-in dahil (1-10)", f: (r) => pcell(r.p10) },
+        { k: "hist", label: "Sıra dağılımı", l: 1, f: (r) => { const mx = d3.max(r.hist) || 1; const sv = d3.create("svg").attr("width", n * 6).attr("height", 22).attr("role", "img").attr("aria-label", "Sıra olasılıkları"); sv.selectAll("rect").data(r.hist).join("rect").attr("x", (d, i) => i * 6).attr("width", 5).attr("y", (d) => 22 - 22 * d / mx).attr("height", (d) => Math.max(.5, 22 * d / mx)).attr("fill", (d, i) => i < 6 ? css("--good") : i < 10 ? css("--warn") : css("--muted")); return sv.node(); } }], sim.rows, { click: (r) => { S.team = r.code; go("takim"); } })));
+  }
+  // model calibration over played games (in-sample)
+  if (D.played.length > 20) {
+    const pts = D.played.map((g) => ({ p: winP(D, g.h, g.a).p, w: g.hs > g.as ? 1 : 0 }));
+    const acc = d3.mean(pts, (x) => (x.p >= .5) === (x.w === 1) ? 1 : 0), brier = d3.mean(pts, (x) => (x.p - x.w) ** 2);
+    const bins = d3.range(0, 1, .2).map((lo) => { const v = pts.filter((x) => x.p >= lo && x.p < lo + .2); return { lo, n: v.length, exp: d3.mean(v, (x) => x.p), act: d3.mean(v, (x) => x.w) }; }).filter((b) => b.n);
+    out.push(card("Model ne kadar güvenilir?", `Bu sezon oynanan maçlarda modelin favorisi %${f0(100 * acc)} oranında kazandı (Brier skoru ${tr(brier.toFixed(3))}; düşük daha iyi). Not: SRS aynı maçlardan hesaplandığı için bu, örneklem içi bir kontroldür ve gerçek isabetten biraz iyimserdir.`,
+      chartEl((el) => { const { W, H, svg } = chartBox(el, 240); const m = { t: 10, r: 14, b: 36, l: 44 }; const x = d3.scaleLinear().domain([0, 1]).range([m.l, W - m.r]); const y = d3.scaleLinear().domain([0, 1]).range([H - m.b, m.t]);
+        svg.attr("aria-label", "Tahmin kalibrasyonu"); svg.append("g").attr("class", "ax").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickFormat((v) => "%" + v * 100)); svg.append("g").attr("class", "ax").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => "%" + v * 100));
+        svg.append("line").attr("x1", x(0)).attr("y1", y(0)).attr("x2", x(1)).attr("y2", y(1)).attr("stroke", css("--muted")).attr("stroke-dasharray", "3 3");
+        svg.selectAll("circle").data(bins).join("circle").attr("cx", (d) => x(d.exp)).attr("cy", (d) => y(d.act)).attr("r", (d) => 3 + Math.sqrt(d.n)).attr("fill", css("--accent")).attr("fill-opacity", .8);
+        svg.append("text").attr("x", W - m.r).attr("y", H - 4).attr("text-anchor", "end").text("Tahmin edilen ev sahibi olasılığı →"); svg.append("text").attr("x", m.l + 4).attr("y", m.t).attr("dy", ".7em").text("↑ Gerçekleşen oran"); }, 240)));
+  }
+  return out;
+};
+
+/* ---------- history ---------- */
+const HIST = { loaded: false, seasons: null, allTime: null };
+async function loadHistory(onProg) {
+  if (HIST.loaded) return HIST;
+  const years = d3.range(2000, CUR + 1);
+  const res = await pool(years, 6, async (y) => {
+    const [t, o] = await Promise.all([get(`/v3/competitions/E/statistics/teams/traditional${statQ(y)}`, { ttl: ttlFor(y), slim: slimTeams }), get(`/v3/competitions/E/statistics/teams/opponentsTraditional${statQ(y)}`, { ttl: ttlFor(y), slim: slimTeams })]);
+    const O = new Map(o.map((x) => [x.code, x]));
+    const teams = t.map((x) => { const op = O.get(x.code); if (!op) return null; const pz = (poss(x) + poss(op)) / 2; return { y, code: x.code, name: x.name, gp: x.gamesPlayed, ppg: x.pointsScored, oppg: op.pointsScored, pace: pz, ortg: 100 * x.pointsScored / pz, drtg: 100 * op.pointsScored / pz, r3: 100 * x.threePointersAttempted / (x.twoPointersAttempted + x.threePointersAttempted), fg3: x.threePointersAttempted ? 100 * x.threePointersMade / x.threePointersAttempted : null, ftr: 100 * x.freeThrowsAttempted / (x.twoPointersAttempted + x.threePointersAttempted), ast: x.assists, tov: x.turnovers, efg: 100 * (x.twoPointersMade + 1.5 * x.threePointersMade) / (x.twoPointersAttempted + x.threePointersAttempted) }; }).filter(Boolean);
+    return { y, teams };
+  }, onProg);
+  HIST.seasons = res.filter((r) => r && r.teams.length);
+  HIST.loaded = true; return HIST;
+}
+
+V.tarih = () => {
+  const out = [];
+  const holder = h("div", { style: "display:flex;flex-direction:column;gap:20px" }, h("p", { class: "note" }, "2000-01'den bu yana tüm sezonlar yükleniyor…"), h("div", { class: "skel" }));
+  out.push(holder);
+  loadHistory((d, n) => { const p = holder.querySelector(".note"); if (p) p.textContent = `Tarihsel veriler yükleniyor: ${d}/${n} sezon…`; }).then((Hd) => {
+    if (S.view !== "tarih") return;
+    const L = Hd.seasons.map((s) => ({ y: s.y, pace: d3.mean(s.teams, (t) => t.pace), ortg: d3.mean(s.teams, (t) => t.ortg), ppg: d3.mean(s.teams, (t) => t.ppg), r3: d3.mean(s.teams, (t) => t.r3), fg3: d3.mean(s.teams, (t) => t.fg3), ftr: d3.mean(s.teams, (t) => t.ftr), efg: d3.mean(s.teams, (t) => t.efg), n: s.teams.length }));
+    const xf = (v) => seasonLabel(v).slice(2);
+    const allCodes = new Map(); Hd.seasons.forEach((s) => s.teams.forEach((t) => allCodes.set(t.code, t.name)));
+    const sel = h("select", { "aria-label": "Takım" }); [...allCodes].sort((a, b) => a[1].localeCompare(b[1], "tr")).forEach(([c, n]) => sel.append(new Option(n, c))); sel.value = allCodes.has(S.histTeam) ? S.histTeam : "ULK"; sel.onchange = () => { S.histTeam = sel.value; drawTeam(); };
+    const teamHolder = h("div", { style: "display:flex;flex-direction:column;gap:14px" });
+    function drawTeam() {
+      const c = sel.value; const rows = Hd.seasons.map((s) => { const t = s.teams.find((x) => x.code === c); if (!t) return null; const lg = L.find((l) => l.y === s.y); return { ...t, net: t.ortg - t.drtg, rel: t.ortg - lg.ortg, reld: lg.ortg - t.drtg }; }).filter(Boolean);
+      if (!rows.length) { teamHolder.replaceChildren(h("p", { class: "note" }, "Bu takım için veri yok.")); return; }
+      const best = rows.slice().sort((a, b) => b.net - a.net)[0], worst = rows.slice().sort((a, b) => a.net - b.net)[0];
+      teamHolder.replaceChildren(
+        h("div", { class: "kpis" }, kpi("EuroLeague sezonu", String(rows.length), `${seasonLabel(rows[0].y)} – ${seasonLabel(rows[rows.length - 1].y)}`), kpi("En iyi sezon (net)", seasonLabel(best.y), `net ${sg(best.net)}`), kpi("En zayıf sezon", seasonLabel(worst.y), `net ${sg(worst.net)}`), kpi("Ortalama net", sg(d3.mean(rows, (r) => r.net)), "tüm sezonlar")),
+        chartEl((el) => bars(el, rows, { H: 240, v: (d) => d.net, lab: (d) => xf(d.y), tip: (d) => [`${seasonLabel(d.y)} · ${d.name}`, `Net ${sg(d.net)} · Hücum ${f1(d.ortg)} · Savunma ${f1(d.drtg)}`, `${f1(d.ppg)} sayı atıp ${f1(d.oppg)} yedi · tempo ${f1(d.pace)}`], click: (d) => { S.season = d.y; S.team = c; $("#season").value = d.y; loadAndRender("takim"); }, label: "Sezon bazında net reyting" }), 240),
+        h("p", { class: "note" }, "Çubuğa tıklayınca o sezonun takım analizine gidilir."),
+        chartEl((el) => lines(el, [{ name: "Hücum (lig ort. farkı)", color: css("--accent"), width: 2.4, dots: true, pts: rows.map((r) => ({ x: r.y, y: r.rel })) }, { name: "Savunma (lig ort. farkı)", color: css("--accent2"), width: 2.4, dots: true, pts: rows.map((r) => ({ x: r.y, y: r.reld })) }], { H: 240, zero: true, xf, yl: "Lig ortalamasına göre (pozitif iyi)", label: "Hücum ve savunma lig ortalamasına göre" }), 240),
+        h("div", { class: "legend" }, h("span", {}, h("i", { class: "sw", style: `background:${css("--accent")}` }), "Hücum: lig ortalamasından kaç sayı iyi"), h("span", {}, h("i", { class: "sw", style: `background:${css("--accent2")}` }), "Savunma: lig ortalamasından kaç sayı iyi")));
+    }
+    drawTeam();
+    // dynasties: best team-seasons all time
+    const allTS = Hd.seasons.flatMap((s) => { const lg = L.find((l) => l.y === s.y); return s.teams.map((t) => ({ ...t, net: t.ortg - t.drtg, relO: t.ortg - lg.ortg, relD: lg.ortg - t.drtg })); });
+    const bestTS = allTS.filter((t) => t.gp >= 10).sort((a, b) => b.net - a.net).slice(0, 15);
+    holder.replaceChildren(
+      card("Oyun nasıl değişti? (2000-01'den bugüne)", "Her sezonun lig ortalaması. Üçlük denemesinin payı ve hücum verimi yıllar içinde belirgin şekilde arttı.",
+        h("div", { class: "grid" },
+          h("div", {}, h("h3", {}, "Üçlük deneme payı ve 3P%"), chartEl((el) => lines(el, [{ name: "3'lük deneme payı", color: css("--accent"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.r3 })) }, { name: "3P%", color: css("--accent2"), width: 2, dots: true, pts: L.map((l) => ({ x: l.y, y: l.fg3 })) }], { H: 240, xf, vf: (v) => "%" + f1(v), label: "Üçlük eğilimi" }), 240)),
+          h("div", {}, h("h3", {}, "Hücum verimi (100 hücumda sayı) ve eFG%"), chartEl((el) => lines(el, [{ name: "Hücum reytingi", color: css("--accent3"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.ortg })) }, { name: "eFG%", color: css("--accent"), width: 2, dots: true, pts: L.map((l) => ({ x: l.y, y: l.efg })) }], { H: 240, xf, label: "Hücum verimi eğilimi" }), 240)),
+          h("div", {}, h("h3", {}, "Tempo (40 dakikada hücum)"), chartEl((el) => lines(el, [{ name: "Tempo", color: css("--accent2"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.pace })) }], { H: 220, xf, label: "Tempo eğilimi" }), 220)),
+          h("div", {}, h("h3", {}, "Maç başı sayı ve serbest atış oranı"), chartEl((el) => lines(el, [{ name: "Takım başı sayı", color: css("--accent"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.ppg })) }, { name: "Serbest atış oranı", color: css("--muted"), width: 2, dots: true, pts: L.map((l) => ({ x: l.y, y: l.ftr })) }], { H: 220, xf, label: "Sayı ve serbest atış eğilimi" }), 220)))),
+      card("Takım tarihi", "Bir takımın EuroLeague'deki tüm sezonları: net reyting ve hücum/savunmanın lig ortalamasına göre konumu. Takım kodları sezonlar arasında sabittir.", h("div", { class: "row" }, h("span", { class: "lbl" }, "Takım"), sel), teamHolder),
+      card("Tüm zamanların en baskın takım-sezonları", "Net reytinge göre (100 hücumda atılan − yenen). Satıra tıklayınca o sezon açılır.", table([{ k: "y", label: "Sezon", f: (r) => seasonLabel(r.y) }, { k: "name", label: "Takım", l: 1, f: (r) => codeTag(r.code, r.name) }, { k: "net", label: "Net", f: (r) => sg(r.net) }, { k: "relO", label: "Hücum (lig +)", f: (r) => sg(r.relO) }, { k: "relD", label: "Savunma (lig +)", f: (r) => sg(r.relD) }, { k: "ppg", label: "Sayı", f: (r) => f1(r.ppg) }, { k: "oppg", label: "Yenen", f: (r) => f1(r.oppg) }, { k: "pace", label: "Tempo", f: (r) => f1(r.pace) }], bestTS, { click: (r) => { S.season = r.y; S.team = r.code; $("#season").value = r.y; loadAndRender("takim"); } })),
+      allTimeCard());
+  }).catch((e) => holder.replaceChildren(h("p", { class: "err" }, "Tarihsel veriler alınamadı: " + e.message)));
+  return out;
+};
+
+function allTimeCard() {
+  const holder = h("div", {}, h("div", { class: "skel" }));
+  const c = card("Tüm zamanlar oyuncu liderleri (2000-01'den bu yana)", "EuroLeague'in resmî birikimli istatistikleri. Kategori seçin.", holder);
+  get(`/v3/competitions/E/statistics/players/traditional?seasonMode=All&statisticMode=Accumulated&limit=5000`, { ttl: 86400, slim: slimPlayers }).then((P) => {
+    const cats = [["Sayı", "pointsScored"], ["PIR", "pir"], ["Maç", "gamesPlayed"], ["Ribaund", "totalRebounds"], ["Asist", "assists"], ["Top çalma", "steals"], ["Blok", "blocks"], ["Üçlük isabet", "threePointersMade"], ["Serbest atış isabet", "freeThrowsMade"]];
+    let k = "pointsScored";
+    const body = h("div");
+    const btns = h("div", { class: "row" }, ...cats.map(([l, kk]) => h("button", { class: "chip" + (kk === k ? " on" : ""), onclick: (e) => { k = kk; btns.querySelectorAll(".chip").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); draw(); } }, l)));
+    function draw() { const rows = P.filter((p) => p[k] != null).sort((a, b) => b[k] - a[k]).slice(0, 25); body.replaceChildren(table([{ k: "i", label: "#", f: (r, i) => i + 1 }, { k: "name", label: "Oyuncu", l: 1, f: (r) => nm(r.name) }, { k: "teamName", label: "Son takımı", l: 1 }, { k: "gamesPlayed", label: "Maç", f: (r) => f0(r.gamesPlayed) }, { k: "v", label: cats.find((c) => c[1] === k)[0], f: (r) => thou(Math.round(r[k])) }, { k: "pg", label: "Maç başı", f: (r) => k === "gamesPlayed" ? "–" : f1(r[k] / r.gamesPlayed) }], rows, { maxH: 560 })); }
+    draw(); holder.replaceChildren(btns, body);
+  }).catch((e) => holder.replaceChildren(h("p", { class: "err" }, "Alınamadı: " + e.message)));
+  return c;
+}
+
+/* ============================== shell ============================== */
+function go(v) { if (location.hash !== "#" + v) location.hash = v; else render(); }
+function render() {
+  const view = $("#view"); document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.v === S.view));
+  if (!S.data) { view.replaceChildren(h("div", { class: "skel", style: "min-height:300px" })); return; }
+  const y = window.scrollY;
+  try { view.replaceChildren(h("div", { style: "display:flex;flex-direction:column;gap:20px" }, ...(V[S.view] || V.genel)())); } catch (e) { console.error(e); view.replaceChildren(card("Bir şeyler ters gitti", "Bu bölüm çizilirken hata oluştu: " + e.message)); }
+  window.scrollTo(0, y);
+}
+let loadSeq = 0;
+async function loadAndRender(v) {
+  const seq = ++loadSeq; if (v) S.view = v;
+  setStatus("load", `${seasonLabel(S.season)} verileri yükleniyor…`);
+  S.data = null; render();
+  try {
+    const D = await loadSeason(S.season); if (seq !== loadSeq) return;
+    S.data = D; S.round = null;
+    const t = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    setStatus("ok", `${seasonLabel(S.season)} · ${D.played.length} maç oynandı${D.lastRS ? ` · normal sezonda ${D.lastRS}. tur tamamlandı` : ""} · veriler ${t} itibarıyla${isCur() ? " (10 dakikada bir yenilenir)" : ""}`);
+    if (v && location.hash !== "#" + v) location.hash = v; else render();
+  } catch (e) { console.error(e); if (seq !== loadSeq) return; setStatus("err", "Veriler alınamadı: " + e.message + ". İnternet bağlantınızı kontrol edip Yenile'ye basın."); $("#view").replaceChildren(card("Veriler alınamadı", "EuroLeague istatistik servisine ulaşılamadı. Biraz sonra tekrar deneyin.")); }
+}
+function init() {
+  const sel = $("#season"); for (let y = CUR; y >= 2000; y--) sel.append(new Option(seasonLabel(y), y));
+  sel.value = S.season; sel.onchange = () => { S.season = +sel.value; loadAndRender(); };
+  $("#refresh").onclick = () => { for (const k of [...mem.keys()]) if (k.includes("E" + S.season)) mem.delete(k); try { Object.keys(localStorage).filter((k) => k.startsWith("pa:c:") && k.includes("E" + S.season)).forEach((k) => localStorage.removeItem(k)); } catch (e) {} loadAndRender(); };
+  $("#theme").onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem("pa:theme", r.dataset.theme); } catch (e) {} render(); };
+  try { const th = localStorage.getItem("pa:theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
+  const hv = location.hash.slice(1); if (V[hv]) S.view = hv;
+  addEventListener("hashchange", () => { const v = location.hash.slice(1); if (V[v]) { S.view = v; render(); window.scrollTo(0, 0); } });
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { document.querySelectorAll(".chart").forEach((el) => el._draw && el._draw(el)); }, 200); });
+  $("#dlg").addEventListener("click", (e) => { if (e.target.id === "dlg") e.target.close(); });
+  setInterval(() => { if (isCur() && !document.hidden && !$("#dlg").open) loadAndRender(); }, 10 * 60 * 1000);
+  loadAndRender();
+}
+init();
+</script>
+</body>
+</html>
