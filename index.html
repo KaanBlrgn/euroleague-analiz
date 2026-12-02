@@ -1068,7 +1068,7 @@ V.pir = () => {
     const bestPartial = res.filter((d) => d.pr != null).sort((a, b) => b.pr - a.pr)[0];
     blocks.splice(1, 0, card("Sonuç", null, h("ul", { style: "margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px" },
       h("li", {}, `${tgtName} ile en güçlü ilişkili üç istatistik: ${top3}.`),
-      eff ? h("li", {}, `Verimlilik ölçüleri arasında en güçlüsü ${eff.label} (r ${rf(eff.r)}). Hacim (kaç sayı, kaç ribaund) genelde verimlilikten daha belirleyici.`) : null,
+      eff ? h("li", {}, `Verimlilik ölçüleri arasında en güçlüsü ${eff.label} (r ${rf(eff.r)}). ${eff.k === strongest.k ? "Bu seçimde verimlilik, hacimden daha belirleyici." : `Hacim (${strongest.label.toLowerCase()} gibi) verimlilikten daha belirleyici.`}`) : null,
       bestPartial ? h("li", {}, `Süre etkisi çıkarıldığında en çok öne çıkan: ${bestPartial.label} (kısmi r ${rf(bestPartial.pr)}).`) : null,
       h("li", {}, `${neg.label} PIR ile ters yönde ilişkili (r ${rf(neg.r)}).`),
       !per ? h("li", {}, "İpucu: \"30 dakikaya göre\" ölçeğe geçince sonuçlar süre etkisinden arınır.") : null)));
