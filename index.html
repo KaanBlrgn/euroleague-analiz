@@ -1159,7 +1159,7 @@ async function fantasyPrior(y) {
   return m;
 }
 
-function fantasyModel(D, c, prior) {
+function fantasyModel(D, c, prior, o = {}) {
   const G = new Map(D.games.map((g) => [String(g.gc), g]));
   const logs = new Map(), all = [];
   for (const [gc, rows] of Object.entries(c.g)) {
@@ -1178,7 +1178,7 @@ function fantasyModel(D, c, prior) {
     const pl = L.filter((x) => x.sec > 0); if (!pl.length) continue;
     const info = c.P[code] || [], team = L[L.length - 1].team, pos = info[1];
     const minT = d3.sum(pl, (x) => x.min), pirT = d3.sum(pl, (x) => x.pir), l5 = pl.slice(-5), min5T = d3.sum(l5, (x) => x.min);
-    const K = 40, pr = posRate(pos);
+    const K = o.K ?? 40, pr = posRate(pos);
     const tg = teamG.get(team) || [], mine = new Set(L.filter((x) => x.team === team && x.sec > 0).map((x) => String(x.g.gc)));
     const start = Math.max(0, tg.indexOf(String(L.find((x) => x.team === team).g.gc)));
     let miss = 0; for (let i = tg.length - 1; i >= start && !mine.has(tg[i]); i--) miss++;
@@ -1203,7 +1203,7 @@ function fantasyModel(D, c, prior) {
     if (!lg.has(p.pos)) lg.set(p.pos, zero());
     const cc = comp.get(k), lc = lg.get(p.pos); for (const q of CK.concat("min")) { cc[q] += x[q]; lc[q] += x[q]; }
   }
-  const g0 = E ? A / E : 1, KF = 60;
+  const g0 = E ? A / E : 1, KF = o.KF ?? 60;
   const fac = (opp, pos) => { const a = acc.get(opp + "|" + pos); if (!a || !a.e) return 1; const raw = a.a / a.e / g0; return 1 + ((raw - 1) * a.e) / (a.e + KF); };
   const hf = [ha[0].e ? ha[0].a / ha[0].e / g0 : 1, ha[1].e ? ha[1].a / ha[1].e / g0 : 1];
   const allowed = (opp, pos) => { const a = acc.get(opp + "|" + pos), n = (teamG.get(opp) || []).length; return a && n ? a.a / n : null; };
@@ -1212,9 +1212,9 @@ function fantasyModel(D, c, prior) {
   const rounds = [...new Set(up.map((g) => g.r))].sort((a, b) => a - b);
   const project = (p, g) => {
     const home = g.h === p.team, opp = home ? g.a : g.h;
-    const base = (0.7 * p.rate + 0.3 * p.rate5) * (0.6 * p.min + 0.4 * p.min5);
-    const f = POS.includes(p.pos) ? fac(opp, p.pos) : 1;
-    return { p, g, opp, home, base, f, v: base * f * hf[home ? 1 : 0] };
+    const w5 = o.w5 ?? 0.3, m5 = o.m5 ?? 0.4, base = ((1 - w5) * p.rate + w5 * p.rate5) * ((1 - m5) * p.min + m5 * p.min5);
+    const f = POS.includes(p.pos) && !o.noOpp ? fac(opp, p.pos) : 1;
+    return { p, g, opp, home, base, f, v: base * f * (o.noHome ? 1 : hf[home ? 1 : 0]) };
   };
   const roundProj = (r) => { const gs = up.filter((g) => g.r === r), out = []; for (const p of players) for (const g of gs) if (g.h === p.team || g.a === p.team) out.push(project(p, g)); return out; };
   const nextGames = (team, n) => up.filter((g) => g.h === team || g.a === team).slice(0, n);
@@ -1263,18 +1263,20 @@ V.tur = () => fzView((M) => {
   out.push(h("div", { class: "row" }, h("span", { class: "lbl" }, "Tur"), ...M.rounds.slice(0, 6).map((x) => h("button", { class: "chip" + (x === r ? " on" : ""), onclick: () => { F.r = x; render(); } }, `${x}. tur`))));
   const ok = PR.filter((x) => x.p.miss < 2 && x.p.gp >= F.minGp);
   const top = ok.slice().sort((a, b) => b.v - a.v);
-  const sub = (x) => `${x.p.team} · ${posTr(x.p.pos)} · ${vsTag(x)}`;
+  const sub = (x) => `${x.p.team} · ${posTr(x.p.pos)} · ${vsTag(x)}${x.p.miss ? " · ⚠ son maçta yok" : ""}`;
   // picks
   const capt = card("Kaptan adayları", "Bu tur en yüksek PIR beklenen oyuncular.", h("div", {}, ...top.slice(0, 6).map((x) => pickBtn(x, sub(x), f1(x.v), `rakip ${fpct(x.f)}`))));
   const byPos = POS.map((pos) => card(`En iyi ${POS_PL[pos].toLowerCase()}`, null, h("div", {}, ...top.filter((x) => x.p.pos === pos).slice(0, 5).map((x) => pickBtn(x, sub(x), f1(x.v), `rakip ${fpct(x.f)}`)))));
   out.push(h("div", { class: "grid4" }, capt, ...byPos));
-  const value = ok.filter((x) => x.p.avg >= 4 && x.p.avg < 11 && x.p.min >= 12 && x.f > 1.02).sort((a, b) => b.v - b.base - (a.v - a.base)).slice(0, 6);
+  const perTeam = new Map(); const value = ok.filter((x) => x.p.avg >= 4 && x.p.avg < 11 && x.p.min >= 12 && x.f > 1.02).sort((a, b) => b.v - b.base - (a.v - a.base)).filter((x) => { const n = perTeam.get(x.p.team) || 0; perTeam.set(x.p.team, n + 1); return n < 2; }).slice(0, 6);
   const tough = ok.filter((x) => x.base >= 11 && x.f < 0.98).sort((a, b) => a.f - b.f).slice(0, 6);
-  const risk = PR.filter((x) => x.p.miss >= 1 && x.p.avg >= 7).sort((a, b) => b.p.avg - a.p.avg).slice(0, 8);
+  const risk = PR.filter((x) => x.p.miss >= 1 && x.p.miss <= 4 && x.p.avg >= 7).sort((a, b) => a.p.miss - b.p.miss || b.p.avg - a.p.avg).slice(0, 8);
+  const gone = PR.filter((x) => x.p.miss > 4 && x.p.avg >= 8).sort((a, b) => b.p.avg - a.p.avg);
   out.push(h("div", { class: "grid3" },
     card("Eşleşmesi iyi sürprizler", "Ortalaması mütevazı ama bu tur rakibi pozisyonuna bol PIR veriyor.", value.length ? h("div", {}, ...value.map((x) => pickBtn(x, `${sub(x)} · ort. ${f1(x.p.avg)}`, f1(x.v), `rakip ${fpct(x.f)}`))) : h("p", { class: "note" }, "Bu tur belirgin bir sürpriz yok.")),
     card("Zor eşleşme", "Yıldız ama bu tur rakibi pozisyonuna az PIR veriyor.", tough.length ? h("div", {}, ...tough.map((x) => pickBtn(x, `${sub(x)} · ort. ${f1(x.p.avg)}`, f1(x.v), `rakip ${fpct(x.f)}`))) : h("p", { class: "note" }, "Bu tur yıldızlar için belirgin zor eşleşme yok.")),
-    card("Oynamama riski", "Takımının son maç(lar)ında forma giymedi. Sakatlık haberlerini kontrol edin.", risk.length ? h("div", {}, ...risk.map((x) => pickBtn(x, `${x.p.team} · ${posTr(x.p.pos)} · ort. ${f1(x.p.avg)}`, x.p.miss >= 2 ? `${x.p.miss} maç` : "1 maç", "oynamadı"))) : h("p", { class: "note" }, "Ortalaması yüksek oyunculardan son maçı kaçıran yok."))));
+    card("Oynamama riski", "Takımının son maç(lar)ında forma giymedi. Sakatlık haberlerini kontrol edin.", risk.length ? h("div", {}, ...risk.map((x) => pickBtn(x, `${x.p.team} · ${posTr(x.p.pos)} · ort. ${f1(x.p.avg)}`, x.p.miss >= 2 ? `${x.p.miss} maç` : "1 maç", "oynamadı"))) : h("p", { class: "note" }, "Ortalaması yüksek oyunculardan son maçları kaçıran yok."),
+      gone.length ? h("p", { class: "note" }, "Uzun süredir oynamayanlar (sakat ya da kadro dışı olabilir): " + gone.map((x) => `${x.p.name} (${x.p.team}, ${x.p.miss} maç)`).join(", ") + ".") : null)));
   // matchups
   out.push(card("Maçlar ve hedef pozisyonlar", "Her maçta rakibine karşı en avantajlı pozisyon. Yüzde, rakibin o pozisyona sezon boyunca izin verdiği PIR'ın normalden ne kadar sapacağını gösterir.",
     h("div", { class: "mus" }, ...gs.map((g) => {
