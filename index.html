@@ -646,13 +646,13 @@ V.oyuncu = () => {
 
 async function openPlayer(p) {
   const D = S.data; const dlg = $("#dlg"), body = $("#dlgBody");
-  const pool = D.players.filter(D.qual);
+  const qpool = D.players.filter(D.qual);
   const defs = [["Sayı", "pts"], ["Ribaund", "reb"], ["Asist", "ast"], ["Top çalma", "stl"], ["Blok", "blk"], ["Top kaybı", "tov", 1], ["PIR", "pir"], ["PIR / 30 dk", "pir30"], ["TS%", "ts"], ["eFG%", "efg"], ["3P%", "fg3"], ["SA%", "ftp"], ["Kullanım USG%", "usg"], ["Asist oranı", "astr"], ["Top kaybı oranı", "tovr", 1], ["Ribaund payı", "rebp"], ["Faul yaptırma", "fd"]];
   const logHolder = h("div", {}, h("div", { class: "skel" }));
   body.replaceChildren(
     h("div", { class: "dlg-h" }, h("div", {}, h("div", { class: "lbl" }, `${p.team} · ${p.age ?? "–"} yaş · ${seasonLabel(D.y)}`), h("div", { class: "score" }, p.name)), h("button", { class: "btn", onclick: () => dlg.close(), "aria-label": "Kapat" }, "Kapat")),
     h("div", { class: "kpis" }, kpi("Sayı", f1(p.pts), `${p.gp} maç · ${f1(p.min)} dk`), kpi("Ribaund", f1(p.reb), `${f1(p.orb)} hücum`), kpi("Asist", f1(p.ast), `${f1(p.tov)} top kaybı`), kpi("PIR", f1(p.pir), `30 dk'da ${f1(p.pir30)}`), kpi("TS%", f1(p.ts), `USG% ${f1(p.usg)}`), kpi("Şut", `${f1(p.fg2)} / ${f1(p.fg3)} / ${f1(p.ftp)}`, "2P% / 3P% / SA%")),
-    h("div", { class: "grid" }, card("Lig yüzdeliği", D.qual(p) ? "Yeterli süre alan oyuncular arasında." : "Bu oyuncu yüzdelik havuzu için az süre aldı; yine de havuzla karşılaştırılıyor.", pctBars(defs, (x, k) => x[k], pool.concat(D.qual(p) ? [] : [p]), p)), card("Maç maç", "Takımının bu sezonki maç kutu skorlarından.", logHolder)));
+    h("div", { class: "grid" }, card("Lig yüzdeliği", D.qual(p) ? "Yeterli süre alan oyuncular arasında." : "Bu oyuncu yüzdelik havuzu için az süre aldı; yine de havuzla karşılaştırılıyor.", pctBars(defs, (x, k) => x[k], qpool.concat(D.qual(p) ? [] : [p]), p)), card("Maç maç", "Takımının bu sezonki maç kutu skorlarından.", logHolder)));
   if (!dlg.open) dlg.showModal();
   try {
     const games = D.played.filter((g) => p.teams.includes(g.h) || p.teams.includes(g.a)).sort((a, b) => (a.d > b.d ? 1 : -1));
@@ -869,8 +869,8 @@ V.tarih = () => {
     holder.replaceChildren(
       card("Oyun nasıl değişti? (2000-01'den bugüne)", "Her sezonun lig ortalaması. Üçlük denemesinin payı ve hücum verimi yıllar içinde belirgin şekilde arttı.",
         h("div", { class: "grid" },
-          h("div", {}, h("h3", {}, "Üçlük deneme payı ve 3P%"), chartEl((el) => lines(el, [{ name: "3'lük deneme payı", color: css("--accent"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.r3 })) }, { name: "3P%", color: css("--accent2"), width: 2, dots: true, pts: L.map((l) => ({ x: l.y, y: l.fg3 })) }], { H: 240, xf, vf: (v) => "%" + f1(v), label: "Üçlük eğilimi" }), 240)),
-          h("div", {}, h("h3", {}, "Hücum verimi (100 hücumda sayı) ve eFG%"), chartEl((el) => lines(el, [{ name: "Hücum reytingi", color: css("--accent3"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.ortg })) }, { name: "eFG%", color: css("--accent"), width: 2, dots: true, pts: L.map((l) => ({ x: l.y, y: l.efg })) }], { H: 240, xf, label: "Hücum verimi eğilimi" }), 240)),
+          h("div", {}, h("h3", {}, "Üçlük deneme payı, 3P% ve eFG%"), chartEl((el) => lines(el, [{ name: "3'lük deneme payı", color: css("--accent"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.r3 })) }, { name: "3P%", color: css("--accent2"), width: 2, dots: true, pts: L.map((l) => ({ x: l.y, y: l.fg3 })) }, { name: "eFG%", color: css("--accent3"), width: 2, dots: true, pts: L.map((l) => ({ x: l.y, y: l.efg })) }], { H: 240, xf, vf: (v) => "%" + f1(v), label: "Üçlük eğilimi" }), 240)),
+          h("div", {}, h("h3", {}, "Hücum verimi (100 hücumda sayı)"), chartEl((el) => lines(el, [{ name: "Hücum reytingi", color: css("--accent3"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.ortg })) }], { H: 240, xf, label: "Hücum verimi eğilimi" }), 240)),
           h("div", {}, h("h3", {}, "Tempo (40 dakikada hücum)"), chartEl((el) => lines(el, [{ name: "Tempo", color: css("--accent2"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.pace })) }], { H: 220, xf, label: "Tempo eğilimi" }), 220)),
           h("div", {}, h("h3", {}, "Maç başı sayı ve serbest atış oranı"), chartEl((el) => lines(el, [{ name: "Takım başı sayı", color: css("--accent"), width: 2.5, dots: true, pts: L.map((l) => ({ x: l.y, y: l.ppg })) }, { name: "Serbest atış oranı", color: css("--muted"), width: 2, dots: true, pts: L.map((l) => ({ x: l.y, y: l.ftr })) }], { H: 220, xf, label: "Sayı ve serbest atış eğilimi" }), 220)))),
       card("Takım tarihi", "Bir takımın EuroLeague'deki tüm sezonları: net reyting ve hücum/savunmanın lig ortalamasına göre konumu. Takım kodları sezonlar arasında sabittir.", h("div", { class: "row" }, h("span", { class: "lbl" }, "Takım"), sel), teamHolder),
