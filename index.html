@@ -1178,14 +1178,15 @@ function fantasyModel(D, c, prior, o = {}) {
     const pl = L.filter((x) => x.sec > 0); if (!pl.length) continue;
     const info = c.P[code] || [], team = L[L.length - 1].team, pos = info[1];
     const minT = d3.sum(pl, (x) => x.min), pirT = d3.sum(pl, (x) => x.pir), l5 = pl.slice(-5), min5T = d3.sum(l5, (x) => x.min);
-    const K = o.K ?? 40, pr = posRate(pos);
+    // small samples are pulled toward the player's own last two seasons (or his position average if he has none)
+    const q0 = prior && prior.get(code), hasQ = q0 && q0.min >= 200 && (o.KP ?? 300) > 0, K = hasQ ? o.KP ?? 300 : o.K ?? 100, pr = hasQ ? q0.rate : posRate(pos), K5 = o.K5 ?? 40;
     const tg = teamG.get(team) || [], mine = new Set(L.filter((x) => x.team === team && x.sec > 0).map((x) => String(x.g.gc)));
     const start = Math.max(0, tg.indexOf(String(L.find((x) => x.team === team).g.gc)));
     let miss = 0; for (let i = tg.length - 1; i >= start && !mine.has(tg[i]); i--) miss++;
     const tot = (k) => d3.sum(pl, (x) => x[k]);
     players.push({
       code, name: nm(info[0]) || code, pos, img: info[2], team, gp: pl.length, min: minT / pl.length, avg: pirT / pl.length, min5: min5T / l5.length, avg5: d3.mean(l5, (x) => x.pir),
-      rate: (pirT + K * pr) / (minT + K), rate5: (d3.sum(l5, (x) => x.pir) + K * pr) / (min5T + K), miss, log: pl, spark: pl.slice(-8).map((x) => x.pir), tot,
+      rate: (pirT + K * pr) / (minT + K), rate5: (d3.sum(l5, (x) => x.pir) + (K5 * (pirT + K * pr)) / (minT + K)) / (min5T + K5), miss, log: pl, spark: pl.slice(-8).map((x) => x.pir), tot,
       ts: tsPct(tot("pts"), tot("a2") + tot("a3"), tot("fta")), fg3: tot("a3") >= 15 ? (100 * tot("m3")) / tot("a3") : null, best: d3.max(pl, (x) => x.pir),
     });
   }
@@ -1203,7 +1204,7 @@ function fantasyModel(D, c, prior, o = {}) {
     if (!lg.has(p.pos)) lg.set(p.pos, zero());
     const cc = comp.get(k), lc = lg.get(p.pos); for (const q of CK.concat("min")) { cc[q] += x[q]; lc[q] += x[q]; }
   }
-  const g0 = E ? A / E : 1, KF = o.KF ?? 60;
+  const g0 = E ? A / E : 1, KF = o.KF ?? 400;
   const fac = (opp, pos) => { const a = acc.get(opp + "|" + pos); if (!a || !a.e) return 1; const raw = a.a / a.e / g0; return 1 + ((raw - 1) * a.e) / (a.e + KF); };
   const hf = [ha[0].e ? ha[0].a / ha[0].e / g0 : 1, ha[1].e ? ha[1].a / ha[1].e / g0 : 1];
   const allowed = (opp, pos) => { const a = acc.get(opp + "|" + pos), n = (teamG.get(opp) || []).length; return a && n ? a.a / n : null; };
@@ -1212,7 +1213,7 @@ function fantasyModel(D, c, prior, o = {}) {
   const rounds = [...new Set(up.map((g) => g.r))].sort((a, b) => a - b);
   const project = (p, g) => {
     const home = g.h === p.team, opp = home ? g.a : g.h;
-    const w5 = o.w5 ?? 0.3, m5 = o.m5 ?? 0.4, base = ((1 - w5) * p.rate + w5 * p.rate5) * ((1 - m5) * p.min + m5 * p.min5);
+    const w5 = o.w5 ?? 0.15, m5 = o.m5 ?? 0.2, base = ((1 - w5) * p.rate + w5 * p.rate5) * ((1 - m5) * p.min + m5 * p.min5);
     const f = POS.includes(p.pos) && !o.noOpp ? fac(opp, p.pos) : 1;
     return { p, g, opp, home, base, f, v: base * f * (o.noHome ? 1 : hf[home ? 1 : 0]) };
   };
@@ -1227,9 +1228,25 @@ function fzData(onProg) {
   const D = S.data;
   if (FZ.D === D && FZ.p) return FZ.p;
   FZ.D = D; FZ.M = null;
-  FZ.p = Promise.all([fantasyLoad(D, onProg), fantasyPrior(D.y)]).then(([c, prior]) => (FZ.M = fantasyModel(D, c, prior)));
+  FZ.p = Promise.all([fantasyLoad(D, onProg), fantasyPrior(D.y)]).then(([c, prior]) => { FZ.c = c; FZ.acc = undefined; return (FZ.M = fantasyModel(D, c, prior)); });
   FZ.p.catch(() => { FZ.D = null; FZ.p = null; });
   return FZ.p;
+}
+// honest check: rebuild the model as it stood before each recent round and see how its top 5 picks actually did
+function fzAcc() {
+  if (FZ.acc !== undefined) return FZ.acc;
+  const D = FZ.D, c = FZ.c, prior = FZ.M.prior; FZ.acc = null;
+  const rs = [...new Set(D.played.filter((g) => g.ph === "RS").map((g) => g.r))].sort((a, b) => a - b).filter((r) => r >= 6).slice(-8);
+  let sm = 0, sa = 0, n = 0;
+  for (const R of rs) {
+    const played = D.played.filter((g) => g.r < R), cg = {}; for (const g of played) if (c.g[g.gc]) cg[g.gc] = c.g[g.gc];
+    const M = fantasyModel({ ...D, played, upcoming: D.games.filter((g) => g.r === R) }, { g: cg, P: c.P }, prior);
+    const act = new Map(); for (const g of D.games.filter((g) => g.r === R)) for (const r of c.g[g.gc] || []) act.set(r[0], r[4] > 0 ? r[5] : 0);
+    const cand = M.roundProj(R).filter((x) => x.p.gp >= 3 && x.p.miss < 1); if (cand.length < 10) continue;
+    sm += d3.sum(cand.slice().sort((a, b) => b.v - a.v).slice(0, 5), (x) => act.get(x.p.code) ?? 0); sa += d3.sum(cand.slice().sort((a, b) => b.p.avg - a.p.avg).slice(0, 5), (x) => act.get(x.p.code) ?? 0); n += 5;
+  }
+  if (n) FZ.acc = { m: sm / n, a: sa / n, rounds: n / 5 };
+  return FZ.acc;
 }
 const fzS = () => S.fz || (S.fz = { r: null, pos: "", team: "", q: "", minGp: 3, sk: "v", sd: -1, fpos: "Center", rteam: null, xpos: "", oq: "" });
 function fzView(fn) {
@@ -1313,6 +1330,8 @@ V.tur = () => fzView((M) => {
   }
   drawPos(); draw();
   out.push(card(`${r}. tur tüm oyuncular`, "Başlığa tıklayarak sıralayın, oyuncuya tıklayınca maç maç performansı açılır.", h("div", { class: "row" }, pc_, ts, q, h("span", { class: "lbl" }, "En az maç"), gpIn), tHold));
+  const acc = fzAcc();
+  if (acc) out.push(card("Model ne kadar isabetli?", `Son ${acc.rounds} turu, her turdan önceki veriyle yeniden hesapladık. Modelin her turdaki ilk 5 önerisi maç başına ortalama ${f1(acc.m)} PIR yaptı. Sadece sezon ortalamasına bakıp ilk 5'i seçseydiniz ortalama ${f1(acc.a)} PIR alırdınız. Tek maçlık PIR çok oynak olduğu için bu bir garanti değil, ortalamada avantajdır.`));
   out.push(h("p", { class: "note" }, `Model notu: iç sahada oynayanlar ligde ortalama ${fpct(M.hf[1])}, deplasmanda ${fpct(M.hf[0])} PIR sapması gösteriyor. Rakip etkisi az maçlık veride aşırı sonuç vermesin diye ortalamaya doğru çekilir. Sakatlık ve kadro haberleri modele dahil değildir.`));
   return out;
 });
