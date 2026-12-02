@@ -1038,14 +1038,14 @@ V.pir = () => {
         const col = (r) => `color-mix(in srgb, ${r >= 0 ? css("--accent2") : css("--bad")} ${Math.round(Math.abs(r) * 85)}%, ${css("--panel")})`;
         svg.append("g").selectAll("rect").data(cells).join("rect").attr("x", (d) => L + d.j * cs).attr("y", (d) => L + d.i * cs).attr("width", cs - 1).attr("height", cs - 1).attr("rx", 2).style("fill", (d) => col(d.r))
           .on("mousemove", (ev, d) => showTip(el, tip, ev, [`${ML[d.a]} × ${ML[d.b]}`, `r = ${rf(d.r)}`])).on("mouseleave", () => (tip.hidden = true));
-        if (cs >= 24) svg.append("g").selectAll("text").data(cells).join("text").attr("x", (d) => L + d.j * cs + cs / 2 - .5).attr("y", (d) => L + d.i * cs + cs / 2).attr("dy", ".35em").attr("text-anchor", "middle").style("font-size", "9px").attr("fill", (d) => Math.abs(d.r) > .6 ? "#fff" : css("--fg")).text((d) => (d.i === d.j ? "" : tr(d.r.toFixed(1))));
+        if (cs >= 24) svg.append("g").selectAll("text").data(cells).join("text").attr("x", (d) => L + d.j * cs + cs / 2 - .5).attr("y", (d) => L + d.i * cs + cs / 2).attr("dy", ".35em").attr("text-anchor", "middle").style("font-size", "9px").attr("fill", (d) => Math.abs(d.r) > .6 ? "#fff" : css("--fg")).text((d) => (d.i === d.j ? "" : tr((Math.abs(d.r) < .05 ? 0 : d.r).toFixed(1)).replace("-", "−")));
         svg.append("g").selectAll("text").data(MK).join("text").attr("x", L - 6).attr("y", (d, i) => L + i * cs + cs / 2).attr("dy", ".35em").attr("text-anchor", "end").style("font-size", "10.5px").attr("fill", css("--fg")).text((d) => ML[d]);
         svg.append("g").selectAll("text").data(MK).join("text").attr("transform", (d, i) => `translate(${L + i * cs + cs / 2},${L - 6}) rotate(-55)`).style("font-size", "10.5px").attr("fill", css("--fg")).text((d) => ML[d]);
       }, 420)));
     // decomposition of PIR for top players
     const topP = rows.slice().sort((a, b) => b.pir - a.pir).slice(0, 15);
     const pos = [["pts", "Sayı", css("--accent")], ["reb", "Ribaund", css("--accent2")], ["ast", "Asist", css("--accent3")], ["stl", "Top çalma", "#2f9e44"], ["blk", "Blok", "#0ca678"], ["fd", "Yaptırılan faul", "#f08c00"]];
-    const negc = [["fgmiss", "Kaçan şut", "#c92a2a"], ["ftmiss", "Kaçan SA", "#e8590c"], ["tov", "Top kaybı", "#a61e4d"], ["blka", "Yenen blok", "#862e9c"], ["pf", "Yapılan faul", "#868e96"]];
+    const negc = [["fgmiss", "Kaçan şut", "#8f5f5f"], ["ftmiss", "Kaçan SA", "#c29e9e"], ["tov", "Top kaybı", "#6b4a5a"], ["blka", "Yenen blok", "#a891a6"], ["pf", "Yapılan faul", "#8c939a"]];
     blocks.push(card("PIR nereden geliyor? En yüksek PIR'lı 15 oyuncu", "PIR = (sayı + ribaund + asist + top çalma + blok + yaptırılan faul) − (kaçan şut + kaçan serbest atış + top kaybı + yenen blok + yapılan faul). Sağdaki parçalar PIR'ı artıran, soldakiler azaltan katkılar (maç başı).",
       chartEl((el) => {
         const { W, svg, tip } = chartBox(el, topP.length * 26 + 40); const m = { t: 20, r: 20, b: 10, l: 170 };
