@@ -1106,7 +1106,7 @@ const POS_TR = { Guard: "Gard", Forward: "Forvet", Center: "Pivot" };
 const POS_PL = { Guard: "Gardlar", Forward: "Forvetler", Center: "Pivotlar" };
 const posTr = (p) => POS_TR[p] || "–";
 const FCOLS = ["code", "team", "opp", "home", "sec", "pir", "pts", "reb", "orb", "ast", "stl", "blk", "tov", "fd", "pf", "m2", "a2", "m3", "a3", "ftm", "fta", "st"];
-const fpct = (f) => (f == null ? "–" : Math.abs(f - 1) < 0.005 ? "0%" : (f > 1 ? "+" : "−") + Math.round(Math.abs(f - 1) * 100) + "%");
+const fpct = (f) => (f == null ? "–" : Math.round(Math.abs(f - 1) * 100) === 0 ? "%0" : (f > 1 ? "+%" : "−%") + Math.round(Math.abs(f - 1) * 100));
 const fbg = (f, span = 0.2) => (f == null ? null : `background:color-mix(in srgb, var(${f >= 1 ? "--good" : "--bad"}) ${Math.round(Math.min(1, Math.abs(f - 1) / span) * 50)}%, transparent)`);
 const fcell = (f, txt) => h("span", { class: "fc", style: fbg(f) }, txt ?? fpct(f));
 const avatar = (src) => (src ? h("img", { class: "av", src, alt: "", loading: "lazy", onerror: (e) => (e.target.style.visibility = "hidden") }) : h("span", { class: "av" }));
@@ -1348,7 +1348,7 @@ V.firsat = () => fzView((M) => {
   });
   const why = (o, mode) => {
     const w = [];
-    if (o.exp != null) w.push(`Normali ${f1(o.exp)}, şu an ${f1(o.p.avg)}`);
+    if (mode === "form" && o.exp != null) w.push(`Normali ${f1(o.exp)}`);
     if (o.dts != null && Math.abs(o.dts) >= 3) w.push(`TS% ${f1(o.p.ts)} (normali ${f1(o.q.ts)})`);
     if (o.d3 != null && Math.abs(o.d3) >= 5) w.push(`3P% ${f1(o.p.fg3)} (normali ${f1(o.q.fg3)})`);
     if (o.trend >= 2) w.push(`Son 5 maç ${f1(o.p.avg5)} PIR`);
@@ -1357,7 +1357,6 @@ V.firsat = () => fzView((M) => {
     if (o.q && o.q.mpg && o.p.min - o.q.mpg <= -5) w.push(`Süresi azaldı (${f1(o.p.min)} dk, önce ${f1(o.q.mpg)})`);
     if (o.sched != null && o.sched >= 1.04) w.push(`Sıradaki 3 rakip ${POS_PL[o.p.pos].toLowerCase()} için kolay (${fpct(o.sched)})`);
     if (o.sched != null && o.sched <= 0.96) w.push(`Sıradaki 3 rakip zor (${fpct(o.sched)})`);
-    if (o.p.miss) w.push(o.p.miss >= 2 ? `${o.p.miss} maçtır oynamıyor` : "Son maçta oynamadı");
     return h("span", { class: "why" }, ...w.map((t) => h("span", {}, t)));
   };
   const diff = { up: (o) => [o.exp - o.p.avg, 1], form: (o) => [o.trend, 1], down: (o) => [o.gap, -1] };
@@ -1370,7 +1369,7 @@ V.firsat = () => fzView((M) => {
     { k: "gap", label: mode === "down" ? "Fazlası" : "Fark", f: (o) => { const [d, s] = diff[mode](o); return h("span", { class: "fc", style: fbg(1 + (s * d) / 20) }, sg(d)); } },
     { k: "why", label: "Neden", l: 1, f: (o) => why(o, mode) },
   ], arr, { click: (o) => fzOpen(o.p) }) : h("p", { class: "note" }, "Şu an bu ölçüte uyan oyuncu yok."));
-  const ups = rows.filter((o) => o.gap != null && o.gap <= -1.5 && o.p.miss < 2).sort((a, b) => a.gap - b.gap).slice(0, 15);
+  const ups = rows.filter((o) => o.gap != null && o.gap <= -1.5 && o.exp >= 7 && o.p.miss < 2).sort((a, b) => a.gap - b.gap).slice(0, 15);
   const form = rows.filter((o) => o.trend >= 2 && o.p.gp >= 6 && o.p.miss < 2).sort((a, b) => b.trend - a.trend).slice(0, 12);
   const downs = rows.filter((o) => o.gap != null && o.gap >= 2 && ((o.dts != null && o.dts >= 3) || (o.d3 != null && o.d3 >= 5))).sort((a, b) => b.gap - a.gap).slice(0, 12);
   const fresh = rows.filter((o) => (!o.q || o.q.min < 200) && o.p.avg >= 9).sort((a, b) => b.p.avg - a.p.avg).slice(0, 10);
