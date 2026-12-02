@@ -895,6 +895,7 @@ function allTimeCard() {
 }
 
 /* ============================== PIR analysis ============================== */
+const rf = (v) => (v == null || isNaN(v) ? "–" : tr(v.toFixed(2)).replace("-", "−"));
 const stat = {
   pearson(x, y) { const n = x.length; if (n < 3) return null; const mx = d3.mean(x), my = d3.mean(y); let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < n; i++) { const a = x[i] - mx, b = y[i] - my; sxy += a * b; sxx += a * a; syy += b * b; } return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null; },
   ranks(v) { const idx = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]); const r = new Array(v.length); for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; const avg = (i + j) / 2 + 1; for (let k = i; k <= j; k++) r[idx[k][1]] = avg; i = j + 1; } return r; },
@@ -983,9 +984,9 @@ V.pir = () => {
     const blocks = [];
     blocks.push(h("div", { class: "kpis" },
       kpi("Oyuncu-sezon", thou(rows.length), seasons > 1 ? `${seasons} sezon` : seasonLabel(S.season)),
-      kpi("En güçlü pozitif ilişki", strongest.label, `r = ${tr(strongest.r.toFixed(2))}`),
-      kpi("En güçlü ters ilişki", neg.label, `r = ${tr(neg.r.toFixed(2))}`),
-      kpi("Dakika ile ilişki", tr(rMinY.toFixed(2)), per ? "30 dk ölçeğinde bile" : "maç başı PIR süreyle büyür")));
+      kpi("En güçlü pozitif ilişki", strongest.label, `r = ${rf(strongest.r)}`),
+      kpi("En güçlü ters ilişki", neg.label, `r = ${rf(neg.r)}`),
+      kpi("Dakika ile ilişki", rf(rMinY), per ? "30 dk ölçeğinde bile" : "maç başı PIR süreyle büyür")));
     // bar chart of r
     blocks.push(card(`Her istatistiğin ${tgtName} ile korelasyonu`, "Çubuk: Pearson korelasyonu (doğrusal ilişki). Nokta: Spearman (sıralama ilişkisi, aykırı değerlere dayanıklı). Bir çubuğa tıklayınca aşağıda o istatistiğin dağılım grafiği açılır.",
       chartEl((el) => {
@@ -993,16 +994,16 @@ V.pir = () => {
         const x = d3.scaleLinear().domain([Math.min(-0.2, d3.min(res, (d) => Math.min(d.r, d.rs ?? 0))), 1]).range([m.l, W - m.r]);
         const y = d3.scaleBand().domain(res.map((d) => d.k)).range([m.t, m.t + res.length * 22]).padding(.2);
         svg.attr("aria-label", "Korelasyon çubukları");
-        svg.append("g").attr("class", "gr").attr("transform", `translate(0,${m.t})`).call(d3.axisTop(x).ticks(6).tickSize(-res.length * 22).tickFormat((v) => tr(v)));
+        svg.append("g").attr("class", "gr").attr("transform", `translate(0,${m.t})`).call(d3.axisTop(x).ticks(6).tickSize(-res.length * 22).tickFormat(""));
         svg.append("g").attr("class", "ax").attr("transform", `translate(0,${m.t})`).call(d3.axisTop(x).ticks(6).tickFormat((v) => tr(v)));
         svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", m.t).attr("y2", m.t + res.length * 22).attr("stroke", css("--muted"));
         const g = svg.append("g").selectAll("g").data(res).join("g").style("cursor", "pointer").on("click", (ev, d) => { P.feat = d.k; render(); })
-          .on("mousemove", (ev, d) => showTip(el, tip, ev, [d.label, `Pearson r ${tr(d.r.toFixed(2))} · Spearman ${tr((d.rs ?? 0).toFixed(2))}`, `R² ${pc(100 * d.r2)} · ${d.n} oyuncu`, d.pr != null ? `Dakika sabitken r ${tr(d.pr.toFixed(2))}` : ""])).on("mouseleave", () => (tip.hidden = true));
+          .on("mousemove", (ev, d) => showTip(el, tip, ev, [d.label, `Pearson r ${rf(d.r)} · Spearman ${rf(d.rs)}`, `R² ${pc(100 * d.r2)} · ${d.n} oyuncu`, d.pr != null ? `Dakika sabitken r ${rf(d.pr)}` : ""])).on("mouseleave", () => (tip.hidden = true));
         g.append("rect").attr("x", (d) => x(Math.min(0, d.r))).attr("width", (d) => Math.abs(x(d.r) - x(0))).attr("y", (d) => y(d.k)).attr("height", y.bandwidth()).attr("rx", 2)
           .attr("fill", (d) => d.k === sel.k ? css("--accent") : d.r >= 0 ? css("--accent2") : css("--bad")).attr("fill-opacity", (d) => d.k === sel.k ? 1 : .55 + .45 * Math.abs(d.r));
         g.append("circle").attr("cx", (d) => x(d.rs ?? 0)).attr("cy", (d) => y(d.k) + y.bandwidth() / 2).attr("r", 3.2).attr("fill", css("--fg"));
         g.append("text").attr("x", m.l - 8).attr("y", (d) => y(d.k) + y.bandwidth() / 2).attr("dy", ".35em").attr("text-anchor", "end").attr("fill", css("--fg")).style("font-size", "11.5px").text((d) => d.label);
-        g.append("text").attr("x", (d) => x(Math.max(0, d.r)) + 5).attr("y", (d) => y(d.k) + y.bandwidth() / 2).attr("dy", ".35em").style("font-size", "10.5px").text((d) => tr(d.r.toFixed(2)));
+        g.append("text").attr("x", (d) => x(Math.max(0, d.r, d.rs ?? 0)) + 6).attr("y", (d) => y(d.k) + y.bandwidth() / 2).attr("dy", ".35em").style("font-size", "10.5px").text((d) => rf(d.r));
       }, res.length * 22 + 40),
       h("div", { class: "legend" }, h("span", {}, h("i", { class: "sw", style: `background:${css("--accent2")}` }), "Pearson r"), h("span", {}, h("i", { class: "sw", style: `background:${css("--fg")};border-radius:50%` }), "Spearman"), h("span", {}, h("i", { class: "sw", style: `background:${css("--accent")}` }), "Seçili istatistik"))));
     // scatter for selected
@@ -1012,7 +1013,7 @@ V.pir = () => {
     const topK = new Set(sub.slice().sort((a, b) => tgt(b) - tgt(a)).slice(0, 8).map((p) => p.name + p.y));
     blocks.push(card(`${sel.label}${unit} ve ${tgtName}`, `Her nokta bir oyuncu${seasons > 1 ? "-sezon" : ""}. Çizgi en küçük kareler regresyonu. ${sel.label} 1 birim artınca ${tgtName} ortalama ${sg(sel.b)} değişiyor. Bu istatistik PIR'daki farkların %${f0(100 * sel.r2)} kadarını tek başına açıklıyor.`,
       h("div", { class: "row" }, h("span", { class: "lbl" }, "İstatistik"), fsel),
-      h("div", { class: "kpis" }, kpi("Pearson r", tr(sel.r.toFixed(2)), sel.r >= .7 ? "çok güçlü" : sel.r >= .5 ? "güçlü" : sel.r >= .3 ? "orta" : sel.r >= -.3 ? "zayıf" : "ters yönde"), kpi("Spearman", tr((sel.rs ?? 0).toFixed(2)), "sıralama ilişkisi"), kpi("R²", pc(100 * sel.r2), "açıklanan varyans"), kpi("Dakika sabitken", sel.pr != null ? tr(sel.pr.toFixed(2)) : "–", "kısmi korelasyon"), kpi("Üst %10 PIR ortalaması", f1(sel.topMean), `diğerleri ${f1(sel.restMean)}`)),
+      h("div", { class: "kpis" }, kpi("Pearson r", rf(sel.r), sel.r >= .7 ? "çok güçlü" : sel.r >= .5 ? "güçlü" : sel.r >= .3 ? "orta" : sel.r >= -.3 ? "zayıf" : "ters yönde"), kpi("Spearman", rf(sel.rs), "sıralama ilişkisi"), kpi("R²", pc(100 * sel.r2), "açıklanan varyans"), kpi("Dakika sabitken", sel.pr != null ? rf(sel.pr) : "–", "kısmi korelasyon"), kpi("Üst %10 PIR ortalaması", f1(sel.topMean), `diğerleri ${f1(sel.restMean)}`)),
       chartEl((el) => {
         const fit = stat.ols(sub.map((p) => val(p, sel.k)), sub.map(tgt));
         scatter(el, sub, { x: (d) => val(d, sel.k), y: tgt, r: () => sub.length > 1500 ? 1.8 : sub.length > 400 ? 2.6 : 4, op: sub.length > 1500 ? .35 : .6, xl: sel.label + unit, yl: tgtName, color: () => css("--accent2"), text: (d) => topK.has(d.name + d.y) ? d.name.split(" ").slice(-1)[0] + (seasons > 1 ? " " + String(d.y).slice(2) : "") : null,
@@ -1023,7 +1024,7 @@ V.pir = () => {
       }, 400)));
     // full table
     blocks.push(card("Tüm sonuçlar", "r: Pearson; ρ: Spearman; R²: tek başına açıklanan varyans; kısmi r: dakika etkisi çıkarıldıktan sonraki ilişki; standart eğim: istatistik 1 standart sapma artınca PIR'ın kaç standart sapma değiştiği; üst %10 farkı: en yüksek PIR'lı %10'un bu istatistikte diğerlerinden kaç standart sapma önde olduğu.",
-      table([{ k: "label", label: "İstatistik", l: 1 }, { k: "r", label: "r", f: (d) => tr(d.r.toFixed(2)), cls: (d) => d.r >= .5 ? "pos" : d.r < 0 ? "neg" : "" }, { k: "rs", label: "ρ", f: (d) => tr((d.rs ?? 0).toFixed(2)) }, { k: "r2", label: "R²", f: (d) => pc(100 * d.r2) }, { k: "pr", label: "Kısmi r (dk)", f: (d) => (d.pr == null ? "–" : tr(d.pr.toFixed(2))) }, { k: "bstd", label: "Std. eğim", f: (d) => (d.bstd == null ? "–" : tr(d.bstd.toFixed(2))) }, { k: "gap", label: "Üst %10 farkı (sd)", f: (d) => (d.gap == null ? "–" : sg(d.gap)) }, { k: "topMean", label: "Üst %10 ort.", f: (d) => f1(d.topMean) }, { k: "restMean", label: "Diğerleri ort.", f: (d) => f1(d.restMean) }, { k: "n", label: "Oyuncu", f: (d) => thou(d.n) }], res, { click: (d) => { P.feat = d.k; render(); } })));
+      table([{ k: "label", label: "İstatistik", l: 1 }, { k: "r", label: "r", f: (d) => rf(d.r), cls: (d) => d.r >= .5 ? "pos" : d.r < 0 ? "neg" : "" }, { k: "rs", label: "ρ", f: (d) => rf(d.rs) }, { k: "r2", label: "R²", f: (d) => pc(100 * d.r2) }, { k: "pr", label: "Kısmi r (dk)", f: (d) => (d.pr == null ? "–" : rf(d.pr)) }, { k: "bstd", label: "Std. eğim", f: (d) => (d.bstd == null ? "–" : rf(d.bstd)) }, { k: "gap", label: "Üst %10 farkı (sd)", f: (d) => (d.gap == null ? "–" : sg(d.gap)) }, { k: "topMean", label: "Üst %10 ort.", f: (d) => f1(d.topMean) }, { k: "restMean", label: "Diğerleri ort.", f: (d) => f1(d.restMean) }, { k: "n", label: "Oyuncu", f: (d) => thou(d.n) }], res, { click: (d) => { P.feat = d.k; render(); } })));
     // correlation matrix
     const MK = ["pir", "min", "pts", "fgmiss", "reb", "orb", "ast", "stl", "blk", "tov", "fd", "pf", "ts", "usg", "a3", "astr"];
     const ML = { pir: tgtName, ...PIR_LABEL };
@@ -1036,7 +1037,7 @@ V.pir = () => {
         el.replaceChildren(); const W = L + cs * n + 10, H = L + cs * n + 10; const svg = d3.select(el).append("svg").attr("width", W).attr("height", H).attr("role", "img").attr("aria-label", "Korelasyon matrisi"); const tip = tipFor(el);
         const col = (r) => `color-mix(in srgb, ${r >= 0 ? css("--accent2") : css("--bad")} ${Math.round(Math.abs(r) * 85)}%, ${css("--panel")})`;
         svg.append("g").selectAll("rect").data(cells).join("rect").attr("x", (d) => L + d.j * cs).attr("y", (d) => L + d.i * cs).attr("width", cs - 1).attr("height", cs - 1).attr("rx", 2).style("fill", (d) => col(d.r))
-          .on("mousemove", (ev, d) => showTip(el, tip, ev, [`${ML[d.a]} × ${ML[d.b]}`, `r = ${tr(d.r.toFixed(2))}`])).on("mouseleave", () => (tip.hidden = true));
+          .on("mousemove", (ev, d) => showTip(el, tip, ev, [`${ML[d.a]} × ${ML[d.b]}`, `r = ${rf(d.r)}`])).on("mouseleave", () => (tip.hidden = true));
         if (cs >= 24) svg.append("g").selectAll("text").data(cells).join("text").attr("x", (d) => L + d.j * cs + cs / 2 - .5).attr("y", (d) => L + d.i * cs + cs / 2).attr("dy", ".35em").attr("text-anchor", "middle").style("font-size", "9px").attr("fill", (d) => Math.abs(d.r) > .6 ? "#fff" : css("--fg")).text((d) => (d.i === d.j ? "" : tr(d.r.toFixed(1))));
         svg.append("g").selectAll("text").data(MK).join("text").attr("x", L - 6).attr("y", (d, i) => L + i * cs + cs / 2).attr("dy", ".35em").attr("text-anchor", "end").style("font-size", "10.5px").attr("fill", css("--fg")).text((d) => ML[d]);
         svg.append("g").selectAll("text").data(MK).join("text").attr("transform", (d, i) => `translate(${L + i * cs + cs / 2},${L - 6}) rotate(-55)`).style("font-size", "10.5px").attr("fill", css("--fg")).text((d) => ML[d]);
@@ -1062,14 +1063,14 @@ V.pir = () => {
       h("div", { class: "legend" }, ...[...pos, ...negc].map(([k, l, c]) => h("span", {}, h("i", { class: "sw", style: `background:${c}` }), l)))));
     // takeaways
     const perRows = res.filter((d) => !["min", "gsp", "age"].includes(d.k));
-    const top3 = perRows.slice(0, 3).map((d) => `${d.label} (r ${tr(d.r.toFixed(2))})`).join(", ");
+    const top3 = perRows.slice(0, 3).map((d) => `${d.label} (r ${rf(d.r)})`).join(", ");
     const eff = res.filter((d) => ["ts", "efg", "fg2", "fg3", "ftp"].includes(d.k)).sort((a, b) => b.r - a.r)[0];
     const bestPartial = res.filter((d) => d.pr != null).sort((a, b) => b.pr - a.pr)[0];
     blocks.splice(1, 0, card("Sonuç", null, h("ul", { style: "margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px" },
       h("li", {}, `${tgtName} ile en güçlü ilişkili üç istatistik: ${top3}.`),
-      eff ? h("li", {}, `Verimlilik ölçüleri arasında en güçlüsü ${eff.label} (r ${tr(eff.r.toFixed(2))}). Hacim (kaç sayı, kaç ribaund) genelde verimlilikten daha belirleyici.`) : null,
-      bestPartial ? h("li", {}, `Süre etkisi çıkarıldığında en çok öne çıkan: ${bestPartial.label} (kısmi r ${tr(bestPartial.pr.toFixed(2))}).`) : null,
-      h("li", {}, `${neg.label} PIR ile ters yönde ilişkili (r ${tr(neg.r.toFixed(2))}).`),
+      eff ? h("li", {}, `Verimlilik ölçüleri arasında en güçlüsü ${eff.label} (r ${rf(eff.r)}). Hacim (kaç sayı, kaç ribaund) genelde verimlilikten daha belirleyici.`) : null,
+      bestPartial ? h("li", {}, `Süre etkisi çıkarıldığında en çok öne çıkan: ${bestPartial.label} (kısmi r ${rf(bestPartial.pr)}).`) : null,
+      h("li", {}, `${neg.label} PIR ile ters yönde ilişkili (r ${rf(neg.r)}).`),
       !per ? h("li", {}, "İpucu: \"30 dakikaya göre\" ölçeğe geçince sonuçlar süre etkisinden arınır.") : null)));
     holder.replaceChildren(...blocks);
   }).catch((e) => { console.error(e); holder.replaceChildren(h("p", { class: "err" }, "Veriler alınamadı: " + e.message)); });
