@@ -489,7 +489,7 @@ V.genel = () => {
   const otN = D.played.filter((g) => g.ot).length, closeN = D.played.filter((g) => Math.abs(g.hs - g.as) <= 5).length;
   const out = [];
   out.push(h("div", {}, h("h1", { class: "hero" }, `EuroLeague ${seasonLabel(D.y)}`),
-    h("p", { class: "lede" }, `${D.played.length} maç oynandı. Zirvede `, h("b", {}, `${lead.name} (${lead.w}-${lead.l})`), " var. Ligin en verimli hücumu ", h("b", {}, `${bo.name} (${f1(bo.ortg)})`), ", en sıkı savunması ", h("b", {}, `${bd.name} (${f1(bd.drtg)})`), ". Rakip gücü düzeltilmiş en güçlü takım ", h("b", {}, `${bs.name} (SRS ${sg(bs.srs)})`), ".")));
+    h("p", { class: "lede" }, `${D.played.length} maç oynandı. `, ...(D.groups.length > 1 ? ["Normal sezon grup liderleri: ", h("b", {}, D.groups.map((g) => { const r = D.table.find((x) => x.grp === g); return `${r.name} (${r.w}-${r.l})`; }).join(", ")), "."] : ["Zirvede ", h("b", {}, `${lead.name} (${lead.w}-${lead.l})`), " var."]), " Ligin en verimli hücumu ", h("b", {}, `${bo.name} (${f1(bo.ortg)})`), ", en sıkı savunması ", h("b", {}, `${bd.name} (${f1(bd.drtg)})`), ". Rakip gücü düzeltilmiş en güçlü takım ", h("b", {}, `${bs.name} (SRS ${sg(bs.srs)})`), ".")));
   out.push(h("div", { class: "kpis" },
     kpi("Lider", lead.name, `${lead.w}-${lead.l}`), kpi("En iyi hücum", f1(bo.ortg), bo.name + " · 100 hücumda sayı"), kpi("En iyi savunma", f1(bd.drtg), bd.name + " · 100 hücumda yenen"),
     kpi("Lig temposu", f1(d3.mean(T, (t) => t.pace)), "40 dakikada hücum"), kpi("Ev sahibi avantajı", sg(D.hca), `ev sahibi galibiyeti ${pc(100 * hw / D.played.length)}`),
