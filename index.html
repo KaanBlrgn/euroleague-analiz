@@ -75,6 +75,7 @@ nav.tabs a.fz.on { color: var(--accent); }
 .pn { display: inline-flex; align-items: center; gap: 8px; text-align: left; } .pn b { font-weight: 600; } .pn small { display: block; color: var(--muted); font-size: 11px; }
 .fc { display: inline-block; padding: 1px 7px; border-radius: 5px; font-variant-numeric: tabular-nums; }
 .why { display: flex; flex-wrap: wrap; gap: 4px; white-space: normal; min-width: 260px; } .why span { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: var(--soft); white-space: nowrap; }
+tr.dim td { opacity: .5; }
 .tag { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
 .tag.ok { color: var(--muted); } .tag.warn { background: color-mix(in srgb, var(--warn) 30%, transparent); } .tag.bad { background: color-mix(in srgb, var(--bad) 30%, transparent); }
 .mus { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
@@ -1263,7 +1264,7 @@ function fzView(fn) {
 function fzOpen(p) { const dp = S.data.players.find((x) => x.code === p.code); if (dp) openPlayer(dp); }
 const pickBtn = (x, sub, val, valSub) => h("button", { class: "pick", onclick: () => fzOpen(x.p || x) }, avatar((x.p || x).img),
   h("span", { class: "pk-n" }, h("b", {}, (x.p || x).name), h("small", {}, sub)), h("span", { class: "pk-v" }, val, h("small", {}, valSub || "")));
-const nameCell = (p) => h("span", { class: "pn" }, avatar(p.img), h("span", {}, h("b", {}, p.name), h("small", {}, `${p.team} · ${posTr(p.pos)}`)));
+const nameCell = (p) => h("span", { class: "pn" }, avatar(p.img), h("span", {}, h("b", {}, p.name), h("small", {}, `${p.team} · ${posTr(p.pos)}`, p.miss ? " · " : null, p.miss ? h("span", { class: "tag " + (p.miss >= 2 ? "bad" : "warn") }, p.miss >= 2 ? `${p.miss} maçtır yok` : "son maçta yok") : null)));
 const missTag = (p) => (p.miss >= 2 ? h("span", { class: "tag bad" }, `${p.miss} maçtır yok`) : p.miss === 1 ? h("span", { class: "tag warn" }, "Son maçta yok") : h("span", { class: "tag ok" }, "Oynuyor"));
 const posChips = (cur, onPick, withAll = true) => h("div", { class: "row" }, ...(withAll ? [["", "Tümü"]] : []).concat(POS.map((p) => [p, posTr(p)])).map(([k, l]) => h("button", { class: "chip" + (cur === k ? " on" : ""), onclick: () => onPick(k) }, l)));
 
@@ -1287,7 +1288,7 @@ V.tur = () => fzView((M) => {
   out.push(h("div", { class: "grid4" }, capt, ...byPos));
   const perTeam = new Map(); const value = ok.filter((x) => x.p.avg >= 4 && x.p.avg < 11 && x.p.min >= 12 && x.f > 1.02).sort((a, b) => b.v - b.base - (a.v - a.base)).filter((x) => { const n = perTeam.get(x.p.team) || 0; perTeam.set(x.p.team, n + 1); return n < 2; }).slice(0, 6);
   const tough = ok.filter((x) => x.base >= 11 && x.f < 0.98).sort((a, b) => a.f - b.f).slice(0, 6);
-  const risk = PR.filter((x) => x.p.miss >= 1 && x.p.miss <= 4 && x.p.avg >= 7).sort((a, b) => a.p.miss - b.p.miss || b.p.avg - a.p.avg).slice(0, 8);
+  const risk = PR.filter((x) => x.p.miss >= 1 && x.p.miss <= 4 && x.p.avg >= 7).sort((a, b) => b.p.avg - a.p.avg).slice(0, 8);
   const gone = PR.filter((x) => x.p.miss > 4 && x.p.avg >= 8).sort((a, b) => b.p.avg - a.p.avg);
   out.push(h("div", { class: "grid3" },
     card("Eşleşmesi iyi sürprizler", "Ortalaması mütevazı ama bu tur rakibi pozisyonuna bol PIR veriyor.", value.length ? h("div", {}, ...value.map((x) => pickBtn(x, `${sub(x)} · ort. ${f1(x.p.avg)}`, f1(x.v), `rakip ${fpct(x.f)}`))) : h("p", { class: "note" }, "Bu tur belirgin bir sürpriz yok.")),
@@ -1319,14 +1320,13 @@ V.tur = () => fzView((M) => {
     { k: "min", label: "Dk", f: (x) => f1(x.p.min) },
     { k: "gp", label: "Maç", f: (x) => x.p.gp },
     { k: "spark", label: "Son 8 maç", sort: false, f: (x) => spark(x.p.spark) },
-    { k: "miss", label: "Durum", l: 1, f: (x) => missTag(x.p) },
   ];
-  const key = { v: (x) => x.v, f: (x) => x.f, avg: (x) => x.p.avg, avg5: (x) => x.p.avg5, min: (x) => x.p.min, gp: (x) => x.p.gp, name: (x) => x.p.name, opp: (x) => x.opp, miss: (x) => x.p.miss };
+  const key = { v: (x) => (x.p.miss >= 2 ? x.v - 1000 : x.v), f: (x) => x.f, avg: (x) => x.p.avg, avg5: (x) => x.p.avg5, min: (x) => x.p.min, gp: (x) => x.p.gp, name: (x) => x.p.name, opp: (x) => x.opp, miss: (x) => x.p.miss };
   function draw() {
     const qq = F.q.trim().toLocaleLowerCase("tr");
     let rows = PR.filter((x) => x.p.gp >= F.minGp && (!F.pos || x.p.pos === F.pos) && (!F.team || x.p.team === F.team) && (!qq || x.p.name.toLocaleLowerCase("tr").includes(qq)));
     const kf = key[F.sk] || key.v; rows = rows.sort((a, b) => { const va = kf(a), vb = kf(b); return F.sd * (typeof va === "string" ? va.localeCompare(vb, "tr") : (va ?? -1e9) - (vb ?? -1e9)); });
-    tHold.replaceChildren(table(cols, rows, { maxH: 640, sortK: F.sk, sortD: F.sd, onSort: (k) => { if (F.sk === k) F.sd *= -1; else { F.sk = k; F.sd = k === "name" || k === "opp" ? 1 : -1; } draw(); }, click: (x) => fzOpen(x.p) }));
+    tHold.replaceChildren(table(cols, rows, { maxH: 640, cls: (x) => (x.p.miss >= 2 ? "dim" : ""), sortK: F.sk, sortD: F.sd, onSort: (k) => { if (F.sk === k) F.sd *= -1; else { F.sk = k; F.sd = k === "name" || k === "opp" ? 1 : -1; } draw(); }, click: (x) => fzOpen(x.p) }));
   }
   drawPos(); draw();
   out.push(card(`${r}. tur tüm oyuncular`, "Başlığa tıklayarak sıralayın, oyuncuya tıklayınca maç maç performansı açılır.", h("div", { class: "row" }, pc_, ts, q, h("span", { class: "lbl" }, "En az maç"), gpIn), tHold));
