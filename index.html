@@ -196,7 +196,7 @@ const store = {
   set(k, v) { const s = JSON.stringify(v); if (s.length > 2.5e6) return; try { localStorage.setItem("pa:" + k, s); } catch (e) { try { Object.keys(localStorage).filter((x) => x.startsWith("pa:c:")).forEach((x) => localStorage.removeItem(x)); localStorage.setItem("pa:" + k, s); } catch (e2) {} } },
 };
 const mem = new Map(), inflight = new Map();
-async function get(path, { ttl = 600, slim = (x) => x } = {}) {
+async function get(path, { ttl = 600, slim = (x) => x, persist = true } = {}) {
   const key = "c:" + path;
   const m = mem.get(key); if (m && Date.now() - m.t < ttl * 1000) return m.d;
   const s = store.get(key); if (s && Date.now() - s.t < ttl * 1000) { mem.set(key, s); return s.d; }
@@ -204,7 +204,7 @@ async function get(path, { ttl = 600, slim = (x) => x } = {}) {
   const p = (async () => {
     let lastErr;
     for (let i = 0; i < 3; i++) {
-      try { const r = await fetch(API + path); if (!r.ok) throw new Error("HTTP " + r.status); const d = slim(await r.json()); const rec = { t: Date.now(), d }; mem.set(key, rec); store.set(key, rec); return d; }
+      try { const r = await fetch(API + path); if (!r.ok) throw new Error("HTTP " + r.status); const d = slim(await r.json()); const rec = { t: Date.now(), d }; mem.set(key, rec); if (persist) store.set(key, rec); return d; }
       catch (e) { lastErr = e; await new Promise((res) => setTimeout(res, 400 * (i + 1))); }
     }
     if (s) return s.d; // stale is better than nothing
@@ -920,22 +920,26 @@ function pirRow(p, a, pace, y, teamCode) {
     usg: mn ? 100 * (a2 + a3 + 0.44 * fta + g("turnovers")) / ((pace || 72) * mn / 40) : null,
     astr: a ? num(a.assistsRatio) : null, tovr: a ? num(a.turnoversRatio) : null, rebp: a ? num(a.reboundsPercentage) : null, orbp: a ? num(a.offensiveReboundsPercentage) : null, drbp: a ? num(a.defensiveReboundsPercentage) : null, r3: a ? num(a.threePointAttemptsRatio) : null, ftr: a ? num(a.freeThrowsRate) : null };
 }
-async function pirSeasonRows(y, onProg) {
-  const ttl = ttlFor(y);
-  const raw = (path) => get(path, { ttl, slim: (j) => j });
+async function pirSeasonRows(y, light) {
+  // light = loading many seasons: keep only a compact copy of the rows in the browser cache instead of every raw table
+  const ttl = ttlFor(y), ck = "p:" + y + ":v1";
+  if (light) { const c = store.get(ck); if (c && Date.now() - c.t < ttl * 1000) return c.d.map((r) => Object.fromEntries(c.k.map((k, i) => [k, r[i]]))); }
+  const o = { ttl, persist: !light };
   const [pt, pa, tt, ot] = await Promise.all([
-    raw(`/v3/competitions/E/statistics/players/traditional${statQ(y)}`), raw(`/v3/competitions/E/statistics/players/advanced${statQ(y)}`),
-    get(`/v3/competitions/E/statistics/teams/traditional${statQ(y)}`, { ttl, slim: slimTeams }), get(`/v3/competitions/E/statistics/teams/opponentsTraditional${statQ(y)}`, { ttl, slim: slimTeams })]);
+    get(`/v3/competitions/E/statistics/players/traditional${statQ(y)}`, { ...o, slim: slimPlayers }), get(`/v3/competitions/E/statistics/players/advanced${statQ(y)}`, { ...o, slim: slimPlayers }),
+    get(`/v3/competitions/E/statistics/teams/traditional${statQ(y)}`, { ...o, slim: slimTeams }), get(`/v3/competitions/E/statistics/teams/opponentsTraditional${statQ(y)}`, { ...o, slim: slimTeams })]);
   const O = new Map(ot.map((x) => [x.code, x])); const pace = new Map(tt.map((t) => [t.code, O.get(t.code) ? (poss(t) + poss(O.get(t.code))) / 2 : 72]));
-  const A = new Map(pa.players.map((p) => [p.player.code + "|" + p.player.team.code, p]));
-  return pt.players.map((p) => pirRow({ ...p, code: p.player.code, name: p.player.name, age: p.player.age, team: p.player.team.code }, A.get(p.player.code + "|" + p.player.team.code), pace.get(p.player.team.code.split(";")[0]), y));
+  const A = new Map(pa.map((p) => [p.code + "|" + p.team, p]));
+  const rows = pt.map((p) => pirRow(p, A.get(p.code + "|" + p.team), pace.get(String(p.team).split(";")[0]), y));
+  if (light && rows.length) { const k = Object.keys(rows[0]); store.set(ck, { t: Date.now(), k, d: rows.map((r) => k.map((x) => (typeof r[x] === "number" ? Math.round(r[x] * 1000) / 1000 : r[x]))) }); }
+  return rows;
 }
 const PIRDATA = new Map();
 async function pirRows(scope, onProg) {
   const key = scope === "all" ? "all" : "s" + S.season;
   if (PIRDATA.has(key)) return PIRDATA.get(key);
   let rows;
-  if (scope === "all") { const years = d3.range(2000, CUR + 1); const res = await pool(years, 5, (y) => pirSeasonRows(y), onProg); rows = res.filter(Boolean).flat(); }
+  if (scope === "all") { const years = d3.range(2000, CUR + 1); const res = await pool(years, 5, (y) => pirSeasonRows(y, true), onProg); rows = res.filter(Boolean).flat(); }
   else rows = await pirSeasonRows(S.season);
   PIRDATA.set(key, rows); return rows;
 }
