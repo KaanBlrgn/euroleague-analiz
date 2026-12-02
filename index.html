@@ -1304,10 +1304,10 @@ V.oneri = () => fzView((M) => {
   const oppTxt = (x) => { const w = whyOpp(M, x.opp, x.p.pos); return x.f >= 1.04 ? ` ${tName(x.opp)} ${POS_PL[x.p.pos].toLowerCase()} karşısında zayıf (${fpct(x.f)}${w ? ", " + w : ""}).` : x.f <= 0.96 ? ` Rakibi bu pozisyona az PIR veriyor (${fpct(x.f)}) ama yine de en güçlü seçeneklerden.` : ""; };
   const sect = (title, note, cards) => (cards.length ? card(title, note, h("div", { class: "recs" }, ...cards)) : null);
   const capt = take(PR.filter((x) => x.p.miss < 1 && x.p.gp >= 3).sort((a, b) => b.v - a.v), 3);
-  const rise = take(rows.filter((o) => o.exp != null && o.exp >= 8 && o.gap <= -2 && o.p.miss < 1 && o.p.min >= 14).map((o) => ({ ...o, score: -o.gap + Math.max(0, -(o.dts ?? 0)) / 4 + Math.max(0, o.trend) / 2 + Math.max(0, ((o.sched ?? 1) - 1) * 20) })).sort((a, b) => b.score - a.score), 6);
+  const rise = take(rows.filter((o) => o.exp != null && o.exp >= 9 && o.gap <= -2 && o.p.miss < 1 && o.p.min >= 14).map((o) => ({ ...o, score: -o.gap + Math.max(0, -(o.dts ?? 0)) / 4 + Math.max(0, o.trend) / 2 + Math.max(0, ((o.sched ?? 1) - 1) * 20) })).sort((a, b) => b.score - a.score), 6);
   const form = take(rows.filter((o) => o.trend >= 2.5 && o.p.gp >= 6 && o.p.miss < 1 && o.p.min5 >= o.p.min - 1).sort((a, b) => b.trend - a.trend), 4);
-  const sleep = take(PR.filter((x) => x.p.miss < 1 && x.p.gp >= 4 && x.p.avg >= 5 && x.p.avg < 11 && x.p.min >= 14 && x.f >= 1.05).sort((a, b) => b.v - b.p.avg - (a.v - a.p.avg)), 4);
-  const sell = take(rows.filter((o) => o.gap != null && o.gap >= 3 && ((o.dts ?? 0) >= 4 || (o.d3 ?? 0) >= 6)).sort((a, b) => b.gap - a.gap), 4);
+  const sleep = take(PR.filter((x) => x.p.miss < 1 && x.p.gp >= 4 && x.p.avg >= 5 && x.p.avg < 11 && x.p.min >= 14 && x.f >= 1.07).sort((a, b) => b.f * b.p.avg - a.f * a.p.avg), 4);
+  const sell = take(rows.filter((o) => o.gap != null && o.gap >= 3 && o.p.avg >= 10 && ((o.dts ?? 0) >= 4 || (o.d3 ?? 0) >= 6)).sort((a, b) => b.gap - a.gap), 4);
   const tough = take(PR.filter((x) => x.p.miss < 1 && x.p.avg >= 13 && x.f <= 0.94).sort((a, b) => a.f - b.f), 3);
   const inj = PR.filter((x) => x.p.miss >= 1 && x.p.miss <= 3 && x.p.avg >= 10).sort((a, b) => b.p.avg - a.p.avg).slice(0, 4);
   const R5 = M.rounds.slice(0, 5);
@@ -1410,7 +1410,7 @@ function fzRows(M) {
     return o;
   }));
 }
-const CKN = { pts: "sayı", reb: "ribaund", ast: "asist", stl: "top çalma", blk: "blok", fd: "faul yaptırma" };
+const CKN = { pts: "sayı", reb: "ribaund", ast: "asist", fd: "faul yaptırma" };
 function whyOpp(M, opp, pos) {
   const c = M.compRatio(opp, pos); if (!c) return "";
   const top = Object.entries(CKN).map(([k, l]) => [l, c[k]]).filter(([, v]) => v != null && v >= 1.08).sort((a, b) => b[1] - a[1]).slice(0, 2);
@@ -1427,7 +1427,7 @@ function fzPreviewBlocks(M, g) {
       table([{ k: "n", label: "Oyuncu", l: 1, f: (x) => nameCell(x.p) }, { k: "v", label: "Beklenen", f: (x) => h("b", {}, f1(x.v)) }, { k: "f", label: "Rakip etkisi", f: (x) => fcell(x.f) }, { k: "avg", label: "Ort.", f: (x) => f1(x.p.avg) }, { k: "avg5", label: "Son 5", f: (x) => f1(x.p.avg5) }, { k: "prev", label: "Bu rakibe", f: (x) => (x.prev.length ? x.prev.join(", ") : "–"), title: "Bu sezon bu rakibe karşı yaptığı PIR" }], rows, { cls: (x) => (x.p.miss >= 2 ? "dim" : ""), click: (x) => fzOpen(x.p) }));
   });
   const best = everyone.sort((a, b) => b.v - a.v).slice(0, 3);
-  const edge = sides.map(([team, opp, tn, on]) => { const b = POS.map((p) => [p, M.fac(opp, p)]).sort((x, y) => y[1] - x[1])[0]; const w = whyOpp(M, opp, b[0]); return h("li", {}, `${tn} ${POS_PL[b[0]].toLowerCase()} avantajlı: ${on} bu pozisyona normalden ${fpct(b[1])} PIR veriyor${w ? ", " + w : ""}.`); });
+  const edge = sides.map(([team, opp, tn, on]) => { const b = POS.map((p) => [p, M.fac(opp, p)]).sort((x, y) => y[1] - x[1])[0]; const w = whyOpp(M, opp, b[0]); return h("li", {}, `${tn} tarafında ${POS_PL[b[0]].toLowerCase()} öne çıkıyor: ${on} bu pozisyona normalden ${fpct(b[1])} PIR veriyor${w ? ", " + w : ""}.`); });
   return [card("Kısaca", null, h("ul", { class: "takeaways" }, h("li", {}, "En yüksek PIR potansiyeli: ", h("b", {}, best.map((x) => `${x.p.name} (${f1(x.v)})`).join(", ")), "."), ...edge)), h("div", { class: "grid" }, ...tables)];
 }
 function openPreview(g) {
