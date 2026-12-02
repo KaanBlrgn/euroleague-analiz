@@ -79,8 +79,17 @@ tr.dim td { opacity: .5; }
 .tag { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
 .tag.ok { color: var(--muted); } .tag.warn { background: color-mix(in srgb, var(--warn) 30%, transparent); } .tag.bad { background: color-mix(in srgb, var(--bad) 30%, transparent); }
 .mus { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
-.mu { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.mu { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; background: none; text-align: left; cursor: pointer; }
+.mu:hover, .mu:focus-visible { background: var(--soft); }
 .mu-s { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; }
+.recs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.rec { text-align: left; background: none; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
+.rec:hover, .rec:focus-visible { background: var(--soft); }
+.rec p { margin: 0; font-size: 13.5px; line-height: 1.45; } .rec > small { color: var(--muted); font-size: 12px; }
+.rec-h { display: flex; align-items: center; gap: 10px; }
+.rtag { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; flex: none; }
+.rtag.cap { background: color-mix(in srgb, var(--accent) 25%, transparent); } .rtag.buy { background: color-mix(in srgb, var(--good) 28%, transparent); } .rtag.sell { background: color-mix(in srgb, var(--bad) 28%, transparent); }
+.rtag.warn { background: color-mix(in srgb, var(--warn) 35%, transparent); } .rtag.info { background: color-mix(in srgb, var(--accent2) 25%, transparent); } .rtag.long { background: color-mix(in srgb, var(--accent3) 25%, transparent); }
 ul.takeaways { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .card h2 { font-family: var(--display); font-weight: 600; font-size: 22px; margin: 0; letter-spacing: .02em; text-transform: uppercase; text-wrap: balance; }
@@ -169,7 +178,7 @@ footer { font-size: 12px; color: var(--muted); padding-block: 20px 40px; border-
     </div>
   </div>
   <div class="wrap"><nav class="tabs" id="tabs" aria-label="Bölümler">
-    <a href="#tur" data-v="tur" class="fz">Bu tur</a><a href="#firsat" data-v="firsat" class="fz">Fırsatlar</a><a href="#rakip" data-v="rakip" class="fz">Rakip analizi</a><a href="#fikstur" data-v="fikstur" class="fz">Fikstür</a><span class="sep" aria-hidden="true"></span><a href="#genel" data-v="genel">Genel</a><a href="#takim" data-v="takim">Takımlar</a><a href="#oyuncu" data-v="oyuncu">Oyuncular</a><a href="#maclar" data-v="maclar">Maçlar</a><a href="#karsilastir" data-v="karsilastir">Karşılaştır</a><a href="#pir" data-v="pir">PIR analizi</a><a href="#tahmin" data-v="tahmin">Tahmin ve simülasyon</a><a href="#tarih" data-v="tarih">Tarihçe</a>
+    <a href="#oneri" data-v="oneri" class="fz">Öneriler</a><a href="#tur" data-v="tur" class="fz">Bu tur</a><a href="#firsat" data-v="firsat" class="fz">Fırsatlar</a><a href="#rakip" data-v="rakip" class="fz">Rakip analizi</a><a href="#fikstur" data-v="fikstur" class="fz">Fikstür</a><span class="sep" aria-hidden="true"></span><a href="#genel" data-v="genel">Genel</a><a href="#takim" data-v="takim">Takımlar</a><a href="#oyuncu" data-v="oyuncu">Oyuncular</a><a href="#maclar" data-v="maclar">Maçlar</a><a href="#karsilastir" data-v="karsilastir">Karşılaştır</a><a href="#pir" data-v="pir">PIR analizi</a><a href="#tahmin" data-v="tahmin">Tahmin ve simülasyon</a><a href="#tarih" data-v="tarih">Tarihçe</a>
   </nav></div>
 </header>
 
@@ -239,7 +248,7 @@ async function pool(items, n, fn, onProg) { const out = new Array(items.length);
 const now = new Date();
 const CUR = now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
 const seasonLabel = (y) => `${y}-${String((y + 1) % 100).padStart(2, "0")}`;
-const S = { season: CUR, team: null, team2: null, view: "tur", data: null, sortP: { k: "pir", d: -1 }, pMode: "pg", pTeam: "", pQ: "", pMinGp: 3, axX: "usg", axY: "ts", scTeam: "", scMin: 12, round: null, cmpMode: "team", p1: null, p2: null, histTeam: "ULK" };
+const S = { season: CUR, team: null, team2: null, view: "oneri", data: null, sortP: { k: "pir", d: -1 }, pMode: "pg", pTeam: "", pQ: "", pMinGp: 3, axX: "usg", axY: "ts", scTeam: "", scMin: 12, round: null, cmpMode: "team", p1: null, p2: null, histTeam: "ULK" };
 const isCur = () => S.season === CUR;
 const ttlFor = (y) => (y === CUR ? 600 : 7 * 86400);
 
@@ -700,7 +709,7 @@ async function openGame(g) {
     h("div", { class: "score" }, h("span", {}, g.hn), h("span", { style: `color:${g.hs > g.as ? css("--accent") : "inherit"}` }, g.hs ?? "–"), h("span", { class: "lbl" }, "–"), h("span", { style: `color:${g.as > g.hs ? css("--accent") : "inherit"}` }, g.as ?? "–"), h("span", {}, g.an))), h("button", { class: "btn", onclick: () => dlg.close() }, "Kapat"));
   const holder = h("div", {}, h("div", { class: "skel" }));
   body.replaceChildren(head, holder); if (!dlg.open) dlg.showModal();
-  if (!g.pl) { const { m, p } = winP(D, g.h, g.a); holder.replaceChildren(card("Maç önü tahmin", "SRS ve iç saha avantajına göre.", h("div", { class: "kpis" }, kpi(g.hn + " kazanır", pc(100 * p), ""), kpi(g.an + " kazanır", pc(100 * (1 - p)), ""), kpi("Beklenen fark", sg(m), "ev sahibi açısından"))), compareTeamsBlock(g.h, g.a)); return; }
+  if (!g.pl) { const { m, p } = winP(D, g.h, g.a); holder.replaceChildren(...(isCur() && FZ.M && FZ.D === D ? fzPreviewBlocks(FZ.M, g) : []), card("Maç önü tahmin", "SRS ve iç saha avantajına göre.", h("div", { class: "kpis" }, kpi(g.hn + " kazanır", pc(100 * p), ""), kpi(g.an + " kazanır", pc(100 * (1 - p)), ""), kpi("Beklenen fark", sg(m), "ev sahibi açısından"))), compareTeamsBlock(g.h, g.a)); return; }
   try {
     const b = await boxScore(D.y, g.gc);
     const ff = (s, o) => { const t = s.tot, u = o.tot; const fga = t.a2 + t.a3; const ps = fga + 0.44 * t.fta - t.orb + t.tov; return { poss: ps, ortg: 100 * t.pts / ps, efg: 100 * (t.m2 + 1.5 * t.m3) / fga, tov: 100 * t.tov / ps, orb: 100 * t.orb / (t.orb + u.drb), ftr: 100 * t.fta / fga, fg3: t.a3 ? 100 * t.m3 / t.a3 : null, ast: t.ast }; };
@@ -959,30 +968,33 @@ async function pirSeasonRows(y, light) {
   return rows;
 }
 const PIRDATA = new Map();
-async function pirRows(scope, onProg) {
-  const key = scope === "all" ? "all" : "s" + S.season;
-  if (PIRDATA.has(key)) return PIRDATA.get(key);
-  let rows;
-  if (scope === "all") { const years = d3.range(2000, CUR + 1); const res = await pool(years, 5, (y) => pirSeasonRows(y, true), onProg); rows = res.filter(Boolean).flat(); }
-  else rows = await pirSeasonRows(S.season);
-  PIRDATA.set(key, rows); return rows;
+function pirYear(y, light) { if (!PIRDATA.has(y)) PIRDATA.set(y, pirSeasonRows(y, light).catch((e) => { PIRDATA.delete(y); throw e; })); return PIRDATA.get(y); }
+async function pirRows(y0, y1, onProg) {
+  const years = d3.range(Math.min(y0, y1), Math.max(y0, y1) + 1);
+  if (years.length === 1) return pirYear(years[0], false);
+  const res = await pool(years, 5, (y) => pirYear(y, true), onProg); return res.filter(Boolean).flat();
 }
 
 V.pir = () => {
-  if (!S.pir) S.pir = { scope: "season", scale: "p30", minGp: 5, minMin: 10, feat: "pts" };
+  if (!S.pir) S.pir = { scope: "season", scale: "p30", minGp: 5, minMin: 10, feat: "pts", y0: S.season, y1: S.season };
   const P = S.pir; const out = [];
+  if (P.scope === "season") { P.y0 = P.y1 = S.season; }
+  const y0 = Math.min(P.y0, P.y1), y1 = Math.max(P.y0, P.y1);
+  const setR = (a, b) => { P.scope = "range"; P.y0 = a; P.y1 = b; render(); };
+  const ysel = (val, on) => { const e = h("select", { "aria-label": "Sezon" }); for (let y = CUR; y >= 2000; y--) e.append(new Option(seasonLabel(y), y)); e.value = val; e.onchange = () => on(+e.value); return e; };
   const chip = (lab, on, fn) => h("button", { class: "chip" + (on ? " on" : ""), onclick: fn }, lab);
   const gpIn = h("input", { type: "number", min: 1, max: 40, value: P.minGp, style: "width:60px", "aria-label": "En az maç" }); gpIn.onchange = () => { P.minGp = +gpIn.value || 1; render(); };
   const mnIn = h("input", { type: "number", min: 0, max: 35, value: P.minMin, style: "width:60px", "aria-label": "En az dakika" }); mnIn.onchange = () => { P.minMin = +mnIn.value || 0; render(); };
   out.push(h("div", {}, h("h1", { class: "hero" }, "PIR'ı ne belirliyor?"), h("p", { class: "lede" }, "Oyuncuların tüm istatistiklerini PIR (performans endeksi) ile karşılaştırıp hangi istatistiklerin yüksek PIR ile en güçlü ilişkide olduğunu ölçer. Korelasyon 1'e yaklaştıkça ilişki güçlenir, eksi değerler ters ilişki demektir.")));
   out.push(h("div", { class: "card" }, h("div", { class: "row" },
-    h("span", { class: "lbl" }, "Kapsam"), chip(`${seasonLabel(S.season)} sezonu`, P.scope === "season", () => { P.scope = "season"; render(); }), chip(`Tüm sezonlar (2000-01 → ${seasonLabel(CUR)})`, P.scope === "all", () => { P.scope = "all"; render(); }),
+    h("span", { class: "lbl" }, "Sezonlar"), ysel(y0, (v) => setR(v, Math.max(v, y1))), h("span", { class: "lbl" }, "→"), ysel(y1, (v) => setR(Math.min(v, y0), v)),
+    chip("Seçili sezon", P.scope === "season", () => { P.scope = "season"; render(); }), chip("Son 3", P.scope === "range" && y0 === CUR - 2 && y1 === CUR, () => setR(CUR - 2, CUR)), chip("Son 5", P.scope === "range" && y0 === CUR - 4 && y1 === CUR, () => setR(CUR - 4, CUR)), chip("Tümü", P.scope === "range" && y0 === 2000 && y1 === CUR, () => setR(2000, CUR)),
     h("span", { class: "lbl", style: "margin-left:10px" }, "Ölçek"), chip("Maç başı", P.scale === "pg", () => { P.scale = "pg"; render(); }), chip("30 dakikaya göre", P.scale === "p30", () => { P.scale = "p30"; render(); }),
     h("span", { class: "lbl", style: "margin-left:10px" }, "En az maç"), gpIn, h("span", { class: "lbl" }, "En az dk/maç"), mnIn),
     h("p", { class: "note" }, "Maç başı ölçekte çok oynayan oyuncunun her istatistiği yüksek çıkar, bu yüzden her şey PIR ile ilişkili görünür. \"30 dakikaya göre\" ölçek süre etkisini temizler ve oyuncunun sahadayken neyi iyi yaptığını gösterir. Önerilen ölçek budur.")));
   const holder = h("div", { style: "display:flex;flex-direction:column;gap:20px" }, h("p", { class: "note" }, "Oyuncu verileri yükleniyor…"), h("div", { class: "skel" }));
   out.push(holder);
-  pirRows(P.scope, (d, n) => { const x = holder.querySelector(".note"); if (x) x.textContent = `Sezonlar yükleniyor: ${d}/${n}…`; }).then((all) => {
+  pirRows(y0, y1, (d, n) => { const x = holder.querySelector(".note"); if (x) x.textContent = `Sezonlar yükleniyor: ${d}/${n}…`; }).then((all) => {
     if (S.view !== "pir") return;
     const per = P.scale === "p30";
     const rows = all.filter((p) => p.gp >= P.minGp && p.min >= Math.max(P.minMin, per ? 5 : 0) && p.min > 0);
@@ -1006,7 +1018,7 @@ V.pir = () => {
     const seasons = new Set(rows.map((p) => p.y)).size;
     const blocks = [];
     blocks.push(h("div", { class: "kpis" },
-      kpi("Oyuncu-sezon", thou(rows.length), seasons > 1 ? `${seasons} sezon` : seasonLabel(S.season)),
+      kpi("Oyuncu-sezon", thou(rows.length), seasons > 1 ? `${seasonLabel(y0)} → ${seasonLabel(y1)}` : seasonLabel(y0)),
       kpi("En güçlü pozitif ilişki", strongest.label, `r = ${rf(strongest.r)}`),
       kpi("En güçlü ters ilişki", neg.label, `r = ${rf(neg.r)}`),
       kpi("Dakika ile ilişki", rf(rMinY), per ? "30 dk ölçeğinde bile" : "maç başı PIR süreyle büyür")));
@@ -1048,6 +1060,16 @@ V.pir = () => {
     // full table
     blocks.push(card("Tüm sonuçlar", "r: Pearson; ρ: Spearman; R²: tek başına açıklanan varyans; kısmi r: dakika etkisi çıkarıldıktan sonraki ilişki; standart eğim: istatistik 1 standart sapma artınca PIR'ın kaç standart sapma değiştiği; üst %10 farkı: en yüksek PIR'lı %10'un bu istatistikte diğerlerinden kaç standart sapma önde olduğu.",
       table([{ k: "label", label: "İstatistik", l: 1 }, { k: "r", label: "r", f: (d) => rf(d.r), cls: (d) => d.r >= .5 ? "pos" : d.r < 0 ? "neg" : "" }, { k: "rs", label: "ρ", f: (d) => rf(d.rs) }, { k: "r2", label: "R²", f: (d) => pc(100 * d.r2) }, { k: "pr", label: "Kısmi r (dk)", f: (d) => (d.pr == null ? "–" : rf(d.pr)) }, { k: "bstd", label: "Std. eğim", f: (d) => (d.bstd == null ? "–" : rf(d.bstd)) }, { k: "gap", label: "Üst %10 farkı (sd)", f: (d) => (d.gap == null ? "–" : sg(d.gap)) }, { k: "topMean", label: "Üst %10 ort.", f: (d) => f1(d.topMean) }, { k: "restMean", label: "Diğerleri ort.", f: (d) => f1(d.restMean) }, { k: "n", label: "Oyuncu", f: (d) => thou(d.n) }], res, { click: (d) => { P.feat = d.k; render(); } })));
+    // per-season stability of the strongest relationships
+    if (seasons >= 3) {
+      const ys = [...new Set(rows.map((p) => p.y))].sort((a, b) => a - b), byY = d3.group(rows, (p) => p.y);
+      const show = [...new Set([sel.k, ...res.slice(0, 4).map((d) => d.k), neg.k])].slice(0, 6);
+      const palette = [css("--accent"), css("--accent2"), css("--accent3"), "#2f9e44", "#f08c00", css("--bad")];
+      const series = show.map((k, i) => { const f = PIR_FEATS.find((x) => x[0] === k); return { name: PIR_LABEL[k], color: palette[i], width: k === sel.k ? 3 : 2, dots: ys.length <= 12, pts: ys.map((y) => { const sub = (byY.get(y) || []).filter((p) => val(p, k) != null && !isNaN(val(p, k)) && (!f[2] || f[2](p))); return { x: y, y: sub.length >= 20 ? stat.pearson(sub.map((p) => val(p, k)), sub.map(tgt)) : null }; }) }; });
+      blocks.push(card("Sezondan sezona ilişki", "Seçili aralıkta her sezon ayrı hesaplanan korelasyon (r). Çizgi yatay kalıyorsa ilişki kalıcıdır, değişiyorsa oyunun yapısı değişmiştir. Seçili istatistik kalın çizgiyle gösterilir.",
+        chartEl((el) => lines(el, series, { H: 300, xf: (v) => (Number.isInteger(v) ? seasonLabel(v) : ""), xticks: 10, zero: true, vf: (v) => rf(v), label: "Sezona göre korelasyon" }), 300),
+        h("div", { class: "legend" }, ...series.map((x) => h("span", {}, h("i", { class: "sw", style: `background:${x.color}` }), x.name)))));
+    }
     // correlation matrix
     const MK = ["pir", "min", "pts", "fgmiss", "reb", "orb", "ast", "stl", "blk", "tov", "fd", "pf", "ts", "usg", "a3", "astr"];
     const ML = { pir: tgtName, ...PIR_LABEL };
@@ -1209,7 +1231,7 @@ function fantasyModel(D, c, prior, o = {}) {
   const fac = (opp, pos) => { const a = acc.get(opp + "|" + pos); if (!a || !a.e) return 1; const raw = a.a / a.e / g0; return 1 + ((raw - 1) * a.e) / (a.e + KF); };
   const hf = [ha[0].e ? ha[0].a / ha[0].e / g0 : 1, ha[1].e ? ha[1].a / ha[1].e / g0 : 1];
   const allowed = (opp, pos) => { const a = acc.get(opp + "|" + pos), n = (teamG.get(opp) || []).length; return a && n ? a.a / n : null; };
-  const compRatio = (opp, pos) => { const cc = comp.get(opp + "|" + pos), lc = lg.get(pos); if (!cc || !lc || !cc.min) return null; return Object.fromEntries(CK.map((q) => [q, lc[q] ? cc[q] / cc.min / (lc[q] / lc.min) : null])); };
+  const compRatio = (opp, pos) => { const cc = comp.get(opp + "|" + pos), lc = lg.get(pos); if (!cc || !lc || !cc.min) return null; const w = cc.min / (cc.min + 250); return Object.fromEntries(CK.map((q) => [q, lc[q] ? 1 + (cc[q] / cc.min / (lc[q] / lc.min) - 1) * w : null])); };
   const up = D.upcoming.slice().sort((a, b) => (a.d > b.d ? 1 : -1));
   const rounds = [...new Set(up.map((g) => g.r))].sort((a, b) => a - b);
   const project = (p, g) => {
@@ -1268,6 +1290,48 @@ const nameCell = (p) => h("span", { class: "pn" }, avatar(p.img), h("span", {}, 
 const missTag = (p) => (p.miss >= 2 ? h("span", { class: "tag bad" }, `${p.miss} maçtır yok`) : p.miss === 1 ? h("span", { class: "tag warn" }, "Son maçta yok") : h("span", { class: "tag ok" }, "Oynuyor"));
 const posChips = (cur, onPick, withAll = true) => h("div", { class: "row" }, ...(withAll ? [["", "Tümü"]] : []).concat(POS.map((p) => [p, posTr(p)])).map(([k, l]) => h("button", { class: "chip" + (cur === k ? " on" : ""), onclick: () => onPick(k) }, l)));
 
+/* ---------- Öneriler ---------- */
+const recCard = (p, tag, cls, text, foot) => h("button", { class: "rec", onclick: () => fzOpen(p) },
+  h("div", { class: "rec-h" }, avatar(p.img), h("span", { class: "pk-n" }, h("b", {}, p.name), h("small", {}, `${tName(p.team)} · ${posTr(p.pos)}`)), h("span", { class: "rtag " + cls }, tag)),
+  h("p", {}, text), foot ? h("small", {}, foot) : null);
+V.oneri = () => fzView((M) => {
+  const out = [], R = M.rounds[0];
+  out.push(h("div", {}, h("h1", { class: "hero" }, "Öneriler"), h("p", { class: "lede" }, R ? `${R}. tur öncesi, bu sezonun istatistiklerine göre fantasy önerileri. Her önerinin nedeni yazıyor. Kartlara tıklayınca oyuncunun maç maç performansı ve sıradaki maçları açılır.` : "Bu sezonun fikstürü tamamlandı.")));
+  if (!R) return out;
+  const PR = M.roundProj(R), byCode = new Map(PR.map((x) => [x.p.code, x])), rows = fzRows(M);
+  const foot = (p) => { const x = byCode.get(p.code); return x ? `${R}. tur: ${vsTag(x)} · beklenen ${f1(x.v)} PIR` : null; };
+  const used = new Set(), take = (arr, n) => arr.filter((o) => !used.has(o.p.code)).slice(0, n).map((o) => (used.add(o.p.code), o));
+  const oppTxt = (x) => { const w = whyOpp(M, x.opp, x.p.pos); return x.f >= 1.04 ? ` ${tName(x.opp)} ${POS_PL[x.p.pos].toLowerCase()} karşısında zayıf (${fpct(x.f)}${w ? ", " + w : ""}).` : x.f <= 0.96 ? ` Rakibi bu pozisyona az PIR veriyor (${fpct(x.f)}) ama yine de en güçlü seçeneklerden.` : ""; };
+  const sect = (title, note, cards) => (cards.length ? card(title, note, h("div", { class: "recs" }, ...cards)) : null);
+  const capt = take(PR.filter((x) => x.p.miss < 1 && x.p.gp >= 3).sort((a, b) => b.v - a.v), 3);
+  const rise = take(rows.filter((o) => o.exp != null && o.exp >= 8 && o.gap <= -2 && o.p.miss < 1 && o.p.min >= 14).map((o) => ({ ...o, score: -o.gap + Math.max(0, -(o.dts ?? 0)) / 4 + Math.max(0, o.trend) / 2 + Math.max(0, ((o.sched ?? 1) - 1) * 20) })).sort((a, b) => b.score - a.score), 6);
+  const form = take(rows.filter((o) => o.trend >= 2.5 && o.p.gp >= 6 && o.p.miss < 1 && o.p.min5 >= o.p.min - 1).sort((a, b) => b.trend - a.trend), 4);
+  const sleep = take(PR.filter((x) => x.p.miss < 1 && x.p.gp >= 4 && x.p.avg >= 5 && x.p.avg < 11 && x.p.min >= 14 && x.f >= 1.05).sort((a, b) => b.v - b.p.avg - (a.v - a.p.avg)), 4);
+  const sell = take(rows.filter((o) => o.gap != null && o.gap >= 3 && ((o.dts ?? 0) >= 4 || (o.d3 ?? 0) >= 6)).sort((a, b) => b.gap - a.gap), 4);
+  const tough = take(PR.filter((x) => x.p.miss < 1 && x.p.avg >= 13 && x.f <= 0.94).sort((a, b) => a.f - b.f), 3);
+  const inj = PR.filter((x) => x.p.miss >= 1 && x.p.miss <= 3 && x.p.avg >= 10).sort((a, b) => b.p.avg - a.p.avg).slice(0, 4);
+  const R5 = M.rounds.slice(0, 5);
+  const long = take(M.players.filter((p) => p.miss < 1 && p.gp >= 4 && p.min >= 18 && p.avg >= 10 && POS.includes(p.pos)).map((p) => { const gs = M.nextGames(p.team, 5).filter((g) => R5.includes(g.r)); const xs = gs.map((g) => M.project(p, g)); return { p, xs, f: xs.length ? d3.mean(xs, (x) => x.f) : 1 }; }).filter((o) => o.xs.length >= 4 && o.f >= 1.04).sort((a, b) => b.f * b.p.avg - a.f * a.p.avg), 4);
+  out.push(sect(`${R}. tur kaptan adayları`, "Bu tur en yüksek PIR beklenen oyuncular.", capt.map((x) => recCard(x.p, "KAPTAN", "cap", `${vsTag(x)} maçında ${f1(x.v)} PIR bekleniyor. Sezon ortalaması ${f1(x.p.avg)}, son 5 maçta ${f1(x.p.avg5)}.${oppTxt(x)}`))));
+  out.push(sect("Yükselişe geçebilir", "Kendi normalinin altında oynuyor ve toparlanma işaretleri var. Fiyatı düşmüşse alım fırsatı olabilir.", rise.map((o) => {
+    const p = o.p, t = [`Bu sezon ${f1(p.avg)} PIR ortalaması var. Son iki sezondaki verimiyle bu sürede ${f1(o.exp)} beklenirdi.`];
+    if (o.dts != null && o.dts <= -3) t.push(`İsabeti normalinin altında (TS% ${f1(p.ts)}, normali ${f1(o.q.ts)}), şutlar normale dönerse PIR'ı yükselir.`);
+    if (o.d3 != null && o.d3 <= -5) t.push(`3'lük yüzdesi %${f1(p.fg3)}, normali %${f1(o.q.fg3)}.`);
+    if (o.trend >= 1.5) t.push(`Son 5 maçta ${f1(p.avg5)} PIR ile toparlanıyor.`);
+    if (o.dmin >= 3) t.push(`Süresi artıyor, son 5 maçta ${f1(p.min5)} dakika.`);
+    if (o.sched != null && o.sched >= 1.04) t.push(`Sıradaki 3 rakibi ${POS_PL[p.pos].toLowerCase()} için kolay (${fpct(o.sched)}).`);
+    return recCard(p, "AL", "buy", t.join(" "), foot(p));
+  })));
+  out.push(sect("Formda", "Son maçlarda sezon ortalamasının belirgin üstünde.", form.map((o) => { const p = o.p; return recCard(p, "FORMDA", "buy", `Son 5 maçta ${f1(p.avg5)} PIR ortalaması, sezon ortalamasının (${f1(p.avg)}) ${f1(o.trend)} puan üstünde.${o.dmin >= 2 ? ` Süresi de artıyor (son 5 maçta ${f1(p.min5)} dk).` : ""}${o.exp != null && p.avg5 <= o.exp * 1.15 ? " Bu seviye geçmiş verimiyle uyumlu, kalıcı olabilir." : o.exp != null ? " Geçmiş veriminin de üstünde, bir miktar geri çekilebilir." : ""}`, foot(p)); })));
+  out.push(sect(`${R}. tur sürprizleri`, "Ortalaması mütevazı ama bu tur rakibi pozisyonuna bol PIR veriyor.", sleep.map((x) => { const w = whyOpp(M, x.opp, x.p.pos); return recCard(x.p, "SÜRPRİZ", "info", `Ortalaması ${f1(x.p.avg)}, ama bu tur ${tName(x.opp)} ${POS_PL[x.p.pos].toLowerCase()} karşısında zayıf (${fpct(x.f)}${w ? ", " + w : ""}). Bu maç için beklenen ${f1(x.v)} PIR.`, foot(x.p)); })));
+  out.push(sect("Satmayı düşün", "Normalinin çok üstünde ve bunu alışılmadık isabetle yapıyor. İsabet normale dönerse PIR'ı düşebilir.", sell.map((o) => { const p = o.p; return recCard(p, "SAT", "sell", `Bu sezon ${f1(p.avg)} PIR ile normalinin (${f1(o.exp)}) belirgin üstünde.${(o.dts ?? 0) >= 4 ? ` TS% ${f1(p.ts)}, normali ${f1(o.q.ts)}.` : ""}${(o.d3 ?? 0) >= 6 ? ` 3'lük yüzdesi %${f1(p.fg3)}, normali %${f1(o.q.fg3)}.` : ""} Değeri yüksekken satmak için iyi zaman olabilir.`, foot(p)); })));
+  out.push(sect(`${R}. turda kaptan yapma`, "Yıldız ama bu tur rakibi pozisyonuna karşı ligin en sıkılarından.", tough.map((x) => recCard(x.p, "ZOR MAÇ", "warn", `${vsTag(x)}: ${tName(x.opp)} ${POS_PL[x.p.pos].toLowerCase()} karşısında çok sıkı (${fpct(x.f)}). Beklenen ${f1(x.v)} PIR, ortalamasının (${f1(x.p.avg)}) altında. Takımda tutun ama bu tur kaptan yapmayın.`))));
+  out.push(sect("Sakatlık kontrolü", "Ortalaması yüksek ama takımının son maç(lar)ında forma giymedi.", inj.map((x) => recCard(x.p, "KONTROL ET", "warn", `Takımının son ${x.p.miss} maçında oynamadı. Ortalaması ${f1(x.p.avg)} PIR. Kadroya döneceği netleşmeden almayın, kadronuzdaysa yedekte tutun.`, foot(x.p)))));
+  out.push(sect("Uzun vade", `Önümüzdeki ${R5.length} turda rakipleri pozisyonuna karşı kolay olan güçlü oyuncular.`, long.map((o) => recCard(o.p, "UZUN VADE", "long", `Sezon ortalaması ${f1(o.p.avg)}. Önümüzdeki ${o.xs.length} maçta rakipleri ${POS_PL[o.p.pos].toLowerCase()} için ortalamada ${fpct(o.f)} kolay: ${o.xs.map((x) => `${x.home ? "" : "@"}${x.opp}`).join(", ")}.`, `Bu turlarda toplam beklenen ${f1(d3.sum(o.xs, (x) => x.v))} PIR`))));
+  out.push(h("p", { class: "note" }, "Öneriler yalnızca istatistiğe dayanır. Oyuncu fiyatları, sakatlık açıklamaları ve rotasyon haberleri resmî veride olmadığı için hesaba katılmaz; karar vermeden önce kontrol edin."));
+  return out.filter(Boolean);
+});
+
 /* ---------- Bu tur ---------- */
 V.tur = () => fzView((M) => {
   const F = fzS(), out = [];
@@ -1296,10 +1360,10 @@ V.tur = () => fzView((M) => {
     card("Oynamama riski", "Takımının son maç(lar)ında forma giymedi. Sakatlık haberlerini kontrol edin.", risk.length ? h("div", {}, ...risk.map((x) => pickBtn(x, `${x.p.team} · ${posTr(x.p.pos)} · ort. ${f1(x.p.avg)}`, x.p.miss >= 2 ? `${x.p.miss} maç` : "1 maç", "oynamadı"))) : h("p", { class: "note" }, "Ortalaması yüksek oyunculardan son maçları kaçıran yok."),
       gone.length ? h("p", { class: "note" }, "Uzun süredir oynamayanlar (sakat ya da kadro dışı olabilir): " + gone.map((x) => `${x.p.name} (${x.p.team}, ${x.p.miss} maç)`).join(", ") + ".") : null)));
   // matchups
-  out.push(card("Maçlar ve hedef pozisyonlar", "Her maçta rakibine karşı en avantajlı pozisyon. Yüzde, rakibin o pozisyona sezon boyunca izin verdiği PIR'ın normalden ne kadar sapacağını gösterir.",
+  out.push(card("Maçlar ve hedef pozisyonlar", "Bir maça tıklayınca iki takımın tüm oyuncularının o maç için beklenen PIR'ı açılır. Her kartta, her takım için rakibe karşı en avantajlı pozisyon yazar. Yüzde, rakibin o pozisyona sezon boyunca izin verdiği PIR'ın normalden ne kadar sapacağını gösterir.",
     h("div", { class: "mus" }, ...gs.map((g) => {
       const side = (team, opp) => { const b = POS.map((p) => [p, M.fac(opp, p)]).sort((a, b) => b[1] - a[1])[0]; return h("div", { class: "mu-s" }, h("span", { class: "code" }, team), h("span", {}, `${POS_PL[b[0]]} `, fcell(b[1]))); };
-      return h("div", { class: "mu" }, h("div", { class: "lbl" }, new Date(g.d).toLocaleString("tr-TR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })), h("b", {}, `${g.hn} – ${g.an}`), side(g.h, g.a), side(g.a, g.h));
+      return h("button", { class: "mu", onclick: () => openPreview(g), title: "Maç önizlemesini aç" }, h("div", { class: "lbl" }, new Date(g.d).toLocaleString("tr-TR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })), h("b", {}, `${g.hn} – ${g.an}`), side(g.h, g.a), side(g.a, g.h));
     }))));
   // full table
   const tHold = h("div");
@@ -1336,16 +1400,47 @@ V.tur = () => fzView((M) => {
   return out;
 });
 
-/* ---------- Fırsatlar ---------- */
-V.firsat = () => fzView((M) => {
-  const out = [];
-  out.push(h("div", {}, h("h1", { class: "hero" }, "Fırsatlar"), h("p", { class: "lede" }, "Bu sezon kendi normalinin altında kalan ve toparlanması beklenebilecek oyuncular, formu yükselenler ve düşüş riski taşıyanlar. Normal, oyuncunun son iki EuroLeague sezonundaki dakika başına PIR'ıdır (yakın sezon iki kat ağırlıklı).")));
-  const rows = M.players.filter((p) => p.gp >= 4 && p.min >= 10).map((p) => {
+/* ---------- shared: each player vs his own norm ---------- */
+function fzRows(M) {
+  if (M._rows) return M._rows;
+  return (M._rows = M.players.filter((p) => p.gp >= 4 && p.min >= 10).map((p) => {
     const q = M.prior.get(p.code); const o = { p, q };
     if (q && q.min >= 200) { o.exp = q.rate * p.min; o.gap = p.avg - o.exp; o.dts = p.ts != null && q.ts != null ? p.ts - q.ts : null; o.d3 = p.fg3 != null && q.fg3 != null ? p.fg3 - q.fg3 : null; }
     o.trend = p.avg5 - p.avg; o.dmin = p.min5 - p.min; o.sched = POS.includes(p.pos) ? M.schedF(p.team, p.pos, 3) : null;
     return o;
+  }));
+}
+const CKN = { pts: "sayı", reb: "ribaund", ast: "asist", stl: "top çalma", blk: "blok", fd: "faul yaptırma" };
+function whyOpp(M, opp, pos) {
+  const c = M.compRatio(opp, pos); if (!c) return "";
+  const top = Object.entries(CKN).map(([k, l]) => [l, c[k]]).filter(([, v]) => v != null && v >= 1.08).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  return top.length ? `özellikle ${top.map(([l, v]) => `${l} ${fpct(v)}`).join(" ve ")}` : "";
+}
+
+/* ---------- match preview ---------- */
+function fzPreviewBlocks(M, g) {
+  const sides = [[g.h, g.a, g.hn, g.an], [g.a, g.h, g.an, g.hn]], everyone = [];
+  const tables = sides.map(([team, opp, tn, on]) => {
+    const rows = M.players.filter((p) => p.team === team && p.gp >= 2).map((p) => ({ ...M.project(p, g), prev: p.log.filter((l) => l.opp === opp).map((l) => l.pir) })).sort((a, b) => (a.p.miss >= 2) - (b.p.miss >= 2) || b.v - a.v);
+    everyone.push(...rows.filter((x) => x.p.miss < 2));
+    return card(`${tn} oyuncuları`, `${on} karşısında: ${POS.map((pos) => `${POS_PL[pos].toLowerCase()} ${fpct(M.fac(opp, pos))}`).join(", ")}`,
+      table([{ k: "n", label: "Oyuncu", l: 1, f: (x) => nameCell(x.p) }, { k: "v", label: "Beklenen", f: (x) => h("b", {}, f1(x.v)) }, { k: "f", label: "Rakip etkisi", f: (x) => fcell(x.f) }, { k: "avg", label: "Ort.", f: (x) => f1(x.p.avg) }, { k: "avg5", label: "Son 5", f: (x) => f1(x.p.avg5) }, { k: "prev", label: "Bu rakibe", f: (x) => (x.prev.length ? x.prev.join(", ") : "–"), title: "Bu sezon bu rakibe karşı yaptığı PIR" }], rows, { cls: (x) => (x.p.miss >= 2 ? "dim" : ""), click: (x) => fzOpen(x.p) }));
   });
+  const best = everyone.sort((a, b) => b.v - a.v).slice(0, 3);
+  const edge = sides.map(([team, opp, tn, on]) => { const b = POS.map((p) => [p, M.fac(opp, p)]).sort((x, y) => y[1] - x[1])[0]; const w = whyOpp(M, opp, b[0]); return h("li", {}, `${tn} ${POS_PL[b[0]].toLowerCase()} avantajlı: ${on} bu pozisyona normalden ${fpct(b[1])} PIR veriyor${w ? ", " + w : ""}.`); });
+  return [card("Kısaca", null, h("ul", { class: "takeaways" }, h("li", {}, "En yüksek PIR potansiyeli: ", h("b", {}, best.map((x) => `${x.p.name} (${f1(x.v)})`).join(", ")), "."), ...edge)), h("div", { class: "grid" }, ...tables)];
+}
+function openPreview(g) {
+  const M = FZ.M; if (!M) return; const dlg = $("#dlg"), body = $("#dlgBody");
+  const head = h("div", { class: "dlg-h" }, h("div", {}, h("div", { class: "lbl" }, `${g.r}. tur · ${new Date(g.d).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })} · fantasy önizleme`), h("div", { class: "score" }, h("span", {}, g.hn), h("span", { class: "lbl" }, "–"), h("span", {}, g.an))), h("button", { class: "btn", onclick: () => dlg.close() }, "Kapat"));
+  body.replaceChildren(head, ...fzPreviewBlocks(M, g)); if (!dlg.open) dlg.showModal(); body.scrollTop = 0;
+}
+
+/* ---------- Fırsatlar ---------- */
+V.firsat = () => fzView((M) => {
+  const out = [];
+  out.push(h("div", {}, h("h1", { class: "hero" }, "Fırsatlar"), h("p", { class: "lede" }, "Bu sezon kendi normalinin altında kalan ve toparlanması beklenebilecek oyuncular, formu yükselenler ve düşüş riski taşıyanlar. Normal, oyuncunun son iki EuroLeague sezonundaki dakika başına PIR'ıdır (yakın sezon iki kat ağırlıklı).")));
+  const rows = fzRows(M);
   const why = (o, mode) => {
     const w = [];
     if (mode === "form" && o.exp != null) w.push(`Normali ${f1(o.exp)}`);
@@ -1450,7 +1545,7 @@ function render() {
   const view = $("#view"); document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.v === S.view));
   if (!S.data) { view.replaceChildren(h("div", { class: "skel", style: "min-height:300px" })); return; }
   const y = window.scrollY;
-  try { view.replaceChildren(h("div", { style: "display:flex;flex-direction:column;gap:20px" }, ...(V[S.view] || V.tur)())); } catch (e) { console.error(e); view.replaceChildren(card("Bir şeyler ters gitti", "Bu bölüm çizilirken hata oluştu: " + e.message)); }
+  try { view.replaceChildren(h("div", { style: "display:flex;flex-direction:column;gap:20px" }, ...(V[S.view] || V.oneri)())); } catch (e) { console.error(e); view.replaceChildren(card("Bir şeyler ters gitti", "Bu bölüm çizilirken hata oluştu: " + e.message)); }
   window.scrollTo(0, y);
 }
 let loadSeq = 0;
